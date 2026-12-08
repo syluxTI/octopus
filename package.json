@@ -1,0 +1,50 @@
+{
+  "name": "polvo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "POLVO — publica o mesmo vídeo vertical em várias redes e perfis ao mesmo tempo (web + API + worker)",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.0 <25",
+    "npm": ">=11"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build -w @polvo/shared",
+    "dev": "./scripts/dev.sh",
+    "dev:api": "npm run dev -w @polvo/api",
+    "dev:web": "npm run dev -w @polvo/web",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "test": "npm run build:shared && npm run test --workspaces --if-present",
+    "build": "npm run build:shared && npm run build -w @polvo/api && npm run build -w @polvo/web",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "acompanhar": "./scripts/acompanhar.sh",
+    "acompanhar:log": "./scripts/acompanhar.sh log"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.2",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  },
+  "overrides": {
+    "zod": "4.6.7",
+    "nestjs-zod": {
+      "@nestjs/common": "12.5.0",
+      "@nestjs/swagger": "12.1.2"
+    }
+  }
+}

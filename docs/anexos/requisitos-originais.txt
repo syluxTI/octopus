@@ -1,0 +1,214 @@
+Vamos Desenvolver um sistema. 
+RoadMap: 
+    o sistema deve ser uma plataforma web que recebe um modelo de post e converte para o formato de todas as plataformas da lista, se conectado,
+     realiza o post instantaneamente em cada uma das plataformas em seu formato especifico.
+
+Requisitos:
+    Roles: Admin e Cliente
+
+    Deve ser possivel o cliente fazer upload de um criativo e nossa plataforma converte para o formato 
+    das plataformas da lista e realiza a postagem e monitoramento do post, verifica likes, comentários, 
+    curtidads, podemos incluir resposta automatica a comentários humanizada atraves de IA. Permitir login
+    em mais de uma conta por plataforma e o post será enviado para todas as contas e plataformas conectados.
+    Exibimos relátorios de alcançe, os esmos já presentes nas plataformas. 
+
+
+
+
+    POLVO – Documento de Requisitos do Sistema
+        2 de dez. de 2026 · @Gestor ClickLab
+        1. Visão geral
+        O POLVO é um sistema web que publica o mesmo vídeo vertical em várias redes sociais e vários perfis ao mesmo tempo, com um único envio.
+        Conceito. Funciona como um polvo: um corpo e vários tentáculos. O corpo é o vídeo que o usuário sobe. Os tentáculos são os perfis conectados. Com um só movimento, o vídeo chega a todos os perfis selecionados.
+        Objetivo. Gerar alcance, impressões e visualizações em escala. A mesma comunicação vai para todos os perfis de uma vez, e o algoritmo das plataformas passa a reconhecer o conteúdo mais rápido.
+        Usuário. Um administrador que produz os vídeos já editados e controla todos os perfis conectados.
+        2. Escopo e conexões
+        O POLVO publica em 5 destinos e organiza as contas em blocos de conexão. Cada bloco reúne uma conta de cada rede.
+        Rede
+        Por bloco
+        Formato publicado
+        Facebook
+        1 conta + 5 fanpages
+        Vídeo vertical (Reels) em cada fanpage
+        Instagram
+        1 conta
+        Reels
+        TikTok
+        1 conta
+        Vídeo
+        YouTube
+        1 canal
+        Vídeo
+        YouTube Shorts
+        mesmo canal do YouTube
+        Shorts
+        * O sistema permite cadastrar vários blocos. Exemplo: 6 blocos somam 6 contas de Facebook e 30 fanpages, 6 Instagram, 6 TikTok e 6 canais.
+        * Novos blocos e perfis podem ser adicionados a qualquer momento.
+        * Fora do escopo: edição de vídeo. Os vídeos chegam ao POLVO já editados, no formato vertical.
+        3. Estrutura de navegação
+        O sistema tem 5 abas fixas no menu principal.
+        Aba
+        Para que serve
+        Dashboard
+        Ver os resultados de todas as publicações no período
+        Publicar
+        Subir vídeos, gerar textos por plataforma e publicar ou agendar
+        Conexões
+        Vincular contas e fanpages em blocos
+        Biblioteca
+        Consultar o histórico de vídeos enviados
+        Configurações
+        Gerenciar os dados da conta do usuário
+        4. Requisitos funcionais
+        4.1 Dashboard
+        ID
+        Requisito
+        RF-01
+        Exibir os resultados consolidados de todas as publicações feitas pelo POLVO.
+        RF-02
+        Filtrar por período, com o mês atual como padrão e seleção de mês ou intervalo de datas.
+        RF-03
+        Mostrar visualizações, engajamentos (curtidas, comentários, compartilhamentos e salvamentos) e seguidores ganhos.
+        RF-04
+        Permitir filtrar também por rede, por bloco e por perfil.
+        RF-05
+        Mostrar a evolução diária das métricas no período em gráfico.
+        RF-06
+        Listar os vídeos com melhor desempenho no período.
+        4.2 Publicar
+        ID
+        Requisito
+        RF-07
+        Subir um vídeo individual ou um lote de vídeos, já editados, no formato vertical (9:16).
+        RF-08
+        Informar um texto-base para cada vídeo.
+        RF-09
+        O robô (IA) adapta o texto-base para cada plataforma de destino: tamanho, tom, hashtags e título do YouTube.
+        RF-10
+        Mostrar a prévia do texto adaptado de cada plataforma, com edição manual antes de publicar.
+        RF-11
+        Selecionar os perfis de destino: um a um, por rede inteira, por bloco ou todos.
+        RF-12
+        Escolher entre publicar agora ou agendar data e hora.
+        RF-13
+        Publicar em todos os perfis selecionados ao mesmo tempo, com um clique.
+        RF-14
+        Mostrar o status de cada publicação por perfil: na fila, publicado ou com erro, com o motivo do erro.
+        RF-15
+        Permitir reenviar apenas as publicações que falharam.
+        4.3 Conexões
+        ID
+        Requisito
+        RF-16
+        Criar blocos de conexão, cada um com nome próprio.
+        RF-17
+        Em cada bloco, vincular 1 conta de Facebook e selecionar 5 fanpages dessa conta.
+        RF-18
+        Em cada bloco, vincular 1 conta de Instagram, 1 de TikTok e 1 canal do YouTube (que publica também os Shorts).
+        RF-19
+        Fazer a conexão pelo login oficial de cada rede, sem guardar a senha do usuário.
+        RF-20
+        Mostrar o status de cada conexão (ativa, expirada ou com erro) e permitir reconectar.
+        RF-21
+        Adicionar, editar e remover blocos e perfis a qualquer momento.
+        4.4 Biblioteca
+        ID
+        Requisito
+        RF-22
+        Guardar o histórico de todos os vídeos enviados, com miniatura, data e texto-base.
+        RF-23
+        Mostrar em que perfis cada vídeo foi publicado ou agendado, com o link de cada publicação.
+        RF-24
+        Buscar e filtrar vídeos por data, texto e status.
+        RF-25
+        Reutilizar um vídeo da biblioteca em uma nova publicação.
+        4.5 Configurações
+        ID
+        Requisito
+        RF-26
+        Editar nome, foto e e-mail do usuário.
+        RF-27
+        Alterar a senha de acesso ao POLVO.
+        6. Requisitos não funcionais e regras de negócio
+        ID
+        Requisito
+        RNF-01
+        Integração apenas pelas APIs oficiais de Meta (Facebook e Instagram), TikTok e YouTube.
+        RNF-02
+        Tokens de acesso guardados com criptografia e renovados automaticamente antes de expirar.
+        RNF-03
+        Publicações processadas em fila, em paralelo por perfil, para que uma falha não trave as demais.
+        RNF-04
+        Respeitar os limites de postagem de cada plataforma; ao atingir um limite, o post fica na fila e sai assim que liberado.
+        RNF-05
+        Agendamentos executados no fuso horário de Brasília (UTC−3).
+        RNF-06
+        Interface web responsiva, usável no computador e no celular.
+        RNF-07
+        Acesso protegido por login com e-mail e senha.
+        RN-01
+        Todo vídeo enviado deve ser vertical (9:16); arquivos em outro formato são recusados com aviso.
+        RN-02
+        Uma fanpage pertence a um único bloco.
+        RN-03
+        O texto adaptado pelo robô pode ser editado pelo usuário e é a versão editada que vai ao ar.
+
+
+
+Plataformas: 
+    Instagram
+    TikTok
+    Facebook
+    YouTube
+    YouTube Shorts
+
+
+Arquitetura de Desenvolvimento: 
+    Front: React
+    Cache: redis 
+    Back:  Nuxt
+    ORM:  Prisma 
+    DB:   postgres
+    CI/CD: Docker/Railway
+    menssageria: Rabbit MQ
+    Design system: Utilizar design system do PDF em anéxo. 
+
+o desenvolvimento deve ser realizado em Ondas com multi agentes, deve-se crar um arquivo "scripts/acompanhar.sh" para que eu 
+acompanhe o desenvolvimento dos agentes com prazos e status de desenvolvimento utilizar o"/sistemas/credenciamento/scripts/acompanhar.sh" 
+
+
+
+Descrição do projeto: 
+    Fluxograma: imagem em anexo.
+
+    Projeto POLVO – Tecnologia de viralização em massa
+
+        O conceito
+        O POLVO funciona como um polvo de verdade: um único corpo com vários tentáculos. O corpo é o vídeo que eu subo. Os tentáculos são os perfis conectados nas redes. Com um só movimento, o vídeo chega a todos os perfis ao mesmo tempo.
+
+        Objetivo
+        Gerar alcance, impressões e visualizações em escala. A mesma comunicação vai para todos os perfis de uma vez, e assim o algoritmo das plataformas passa a reconhecer nosso conteúdo mais rápido.
+
+        Como funciona
+
+        Subo o vídeo: um ou mais vídeos, sempre no formato vertical.
+        Escrevo o texto: a legenda que vai junto com o vídeo.
+        Seleciono os perfis: em uma tela com todos os perfis conectados, marco onde quero publicar. Posso marcar perfis um a um, uma rede inteira ou todos de uma vez.
+        Publico: com um clique, o POLVO publica o vídeo com o texto em todos os perfis selecionados, ao mesmo tempo.
+
+        Redes integradas
+
+        Instagram
+        TikTok
+        Facebook
+        YouTube
+        YouTube Shorts
+
+        Perfis conectados (os tentáculos)
+
+        São 5 perfis por rede.
+        No Facebook, o POLVO conecta no mínimo 30 páginas, vindas de mais de uma conta, para gerar volume.
+        Novos perfis e páginas podem ser adicionados a qualquer momento.
+
+        Entrega esperada
+        Um painel com três passos: subir o vídeo, escrever o texto e selecionar os perfis. Depois, um botão de publicar. O vídeo sai em todos os perfis marcados, sem precisar repetir o processo em cada rede.

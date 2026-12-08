@@ -1,0 +1,251 @@
+# POLVO — pilha completa local: PostgreSQL, Redis, RabbitMQ, preparo (migrations + bootstrap), API, worker e front.
+#
+# Um comando (cria deploy/.env.stack com segredos aleatórios na primeira vez, constrói as imagens e sobe tudo):
+#
+#   ./scripts/stack.sh up            # depois abra http://127.0.0.1:8473
+#   ./scripts/stack.sh ps | logs -f api | down | destroy
+#
+# À mão, é o mesmo que:
+#
+#   cp deploy/stack.env.example deploy/.env.stack      # e preencha os segredos
+#   ./scripts/compose.sh --env-file deploy/.env.stack up -d --build
+#
+# O arquivo de variáveis é obrigatório em TODO comando (inclusive `down`): segredos e a senha inicial do
+# administrador vêm dele, nunca deste arquivo. Guia completo: docs/DEPLOY.md.
+#
+# SÓ PARA USO LOCAL: APP_ENV=local, HTTP sem TLS e, por padrão, o provedor de simulação das redes ligado
+# (dá para demonstrar sem credenciais; nada é publicado de verdade). Produção: Railway, conforme docs/DEPLOY.md.
+#
+# Nomes próprios (prefixo polvo-stack-) para não colidir com o ambiente de desenvolvimento (polvo-dev-*).
+# Só a porta do front é publicada, e só em 127.0.0.1.
+name: polvo-stack
+
+# Imagem única da API/worker (três papéis). `build` repetido por âncora: o Compose reaproveita o cache.
+x-api-image: &api-image
+  image: polvo-api:local
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+
+# Ambiente comum a preparo, API e worker (validado por apps/api/src/config/env.ts).
+x-api-env: &api-env
+  APP_ENV: local
+  NODE_ENV: production
+  PORT: '3433'
+  HOST: '::'
+  APP_NAME: ${APP_NAME:-POLVO}
+  # Origem pública do sistema = a porta publicada do front. Usada na checagem de origem (CSRF) e no endereço de
+  # retorno do login das redes.
+  APP_URL: ${APP_URL:-http://127.0.0.1:${WEB_PORT:-8473}}
+  TRUST_PROXY: '1' # o Caddy (web) é o único proxy à frente da API
+  COOKIE_SECURE: 'false' # HTTP local; em produção é true (HTTPS)
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: postgresql://polvo:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD em deploy/.env.stack}@db:5432/polvo
+  REDIS_URL: redis://redis:6379
+  REDIS_PREFIX: polvo
+  AMQP_URL: amqp://polvo:${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD em deploy/.env.stack}@rabbit:5672
+  AMQP_PREFIX: polvo
+  APP_SECRET: ${APP_SECRET:?defina APP_SECRET em deploy/.env.stack}
+  TOKEN_ENCRYPTION_KEYS: ${TOKEN_ENCRYPTION_KEYS:?defina TOKEN_ENCRYPTION_KEYS em deploy/.env.stack}
+  # Vídeos em volume compartilhado entre API e worker (os dois precisam enxergar os mesmos arquivos).
+  STORAGE_DRIVER: local
+  STORAGE_LOCAL_DIR: /data/storage
+  # Simulação das redes: ligada por padrão nesta pilha. Com APP_ENV=production a API se recusa a subir com ela.
+  PROVIDERS_SIMULATION: ${PROVIDERS_SIMULATION:-true}
+  # Opcionais (vazio = recurso desligado ou rede "não configurada").
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  AI_MODEL: ${AI_MODEL:-}
+  META_APP_ID: ${META_APP_ID:-}
+  META_APP_SECRET: ${META_APP_SECRET:-}
+  INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
+  INSTAGRAM_APP_SECRET: ${INSTAGRAM_APP_SECRET:-}
+  TIKTOK_CLIENT_KEY: ${TIKTOK_CLIENT_KEY:-}
+  TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+
+# Saúde de API e worker: 200 só quando banco, Redis e RabbitMQ respondem. No papel worker quem atende é o
+# servidor de saúde do worker (mesmos caminhos).
+x-api-healthcheck: &api-healthcheck
+  test:
+    - CMD
+    - node
+    - -e
+    - "fetch('http://127.0.0.1:3433/api/v1/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 60s
+  start_interval: 2s
+
+# Endurecimento dos processos Node: sem capabilities e sem escalada de privilégio (já rodam como usuário `node`).
+x-hardening: &hardening
+  cap_drop: ['ALL']
+  security_opt: ['no-new-privileges:true']
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:18.6-alpine}
+    container_name: polvo-stack-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: polvo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD em deploy/.env.stack}
+      POSTGRES_DB: polvo
+    volumes:
+      # PostgreSQL 18+: o ponto de montagem é /var/lib/postgresql (não mais .../data).
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # TCP (127.0.0.1): durante o initdb o servidor temporário só escuta no socket unix.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U polvo -d polvo']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+      start_interval: 1s
+
+  redis:
+    image: ${REDIS_IMAGE:-redis:8-alpine}
+    container_name: polvo-stack-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+      start_interval: 1s
+
+  rabbit:
+    image: ${RABBIT_IMAGE:-rabbitmq:4-management-alpine}
+    container_name: polvo-stack-rabbit
+    # O RabbitMQ guarda os dados por nome de máquina: fixo, para o volume continuar valendo entre recriações.
+    hostname: polvo-stack-rabbit
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: polvo
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD em deploy/.env.stack}
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_connectivity']
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 90s
+      start_interval: 3s
+
+  # Preparo: aplica as migrations e cria a área de trabalho e o administrador iniciais (idempotente), e termina.
+  # Roda uma vez por `up`; API e worker só sobem depois que ele termina com sucesso.
+  prepare:
+    <<: [*api-image, *hardening]
+    container_name: polvo-stack-prepare
+    restart: 'no'
+    command: ['prepare']
+    environment:
+      <<: *api-env
+      # Só o preparo conhece a senha inicial: API e worker não a recebem.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?defina ADMIN_EMAIL em deploy/.env.stack}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrador}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:?defina ADMIN_INITIAL_PASSWORD em deploy/.env.stack}
+      WORKSPACE_NAME: ${WORKSPACE_NAME:-ClickLab}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  api:
+    <<: [*api-image, *hardening]
+    container_name: polvo-stack-api
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      PROCESS_ROLE: api
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbit:
+        condition: service_healthy
+    healthcheck: *api-healthcheck
+    stop_grace_period: 30s
+
+  worker:
+    <<: [*api-image, *hardening]
+    container_name: polvo-stack-worker
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      PROCESS_ROLE: worker
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbit:
+        condition: service_healthy
+    healthcheck: *api-healthcheck
+    # No SIGTERM o worker para de consumir e termina o que está em andamento antes de fechar as conexões.
+    stop_grace_period: 60s
+
+  web:
+    image: polvo-web:local
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: polvo-stack-web
+    restart: unless-stopped
+    environment:
+      PORT: '8080'
+      API_HOST: api
+      API_PORT: '3433'
+      # Nesta pilha não há proxy à frente do Caddy: nenhum é confiável (vazio). Assim ninguém forja o próprio IP
+      # com um cabeçalho; a API enxerga o endereço da conexão (o da ponte do Docker, para quem acessa do host).
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      # Única porta publicada, só em 127.0.0.1. Mudou a porta? APP_URL acompanha sozinho (veja x-api-env).
+      - '127.0.0.1:${WEB_PORT:-8473}:8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/healthz']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+      start_interval: 1s
+    # Endurecimento: raiz somente leitura, sem capabilities, sem escalada de privilégio.
+    read_only: true
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
+    tmpfs:
+      - /tmp
+    stop_grace_period: 15s
+
+volumes:
+  db-data:
+    name: polvo-stack-db-data
+  redis-data:
+    name: polvo-stack-redis-data
+  rabbit-data:
+    name: polvo-stack-rabbit-data
+  storage:
+    name: polvo-stack-storage
+
+networks:
+  default:
+    name: polvo-stack-net

@@ -1,0 +1,46 @@
+# dependências
+node_modules/
+
+# builds
+dist/
+.dev-dist/
+build/
+dev-dist/
+*.tsbuildinfo
+.vite/
+coverage/
+
+# código gerado
+apps/api/src/generated/
+
+# ambiente e segredos (use .env.example como modelo)
+.env
+.env.*
+!.env.example
+
+# testes
+test-results/
+playwright-report/
+blob-report/
+e2e/.auth/
+e2e/.run/
+e2e/.tmp/
+e2e/screenshots/
+
+# acompanhamento do desenvolvimento (painel de progresso, travas)
+.progresso/
+
+# armazenamento local de vídeos (driver "local" em desenvolvimento)
+.storage/
+
+# sistema / editores
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# arquivos locais
+CLAUDE.local.md

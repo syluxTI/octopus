@@ -1,0 +1,9 @@
+{
+  // Modo watch de desenvolvimento: saída separada do build de produção (dist/), para que
+  // "npm run build" (Docker, E2E) não apague os arquivos que a API de desenvolvimento está executando.
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "outDir": "./.dev-dist",
+    "tsBuildInfoFile": "./.dev-dist/.tsbuildinfo"
+  }
+}

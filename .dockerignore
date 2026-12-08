@@ -1,0 +1,44 @@
+# Contexto de build = raiz do monorepo. Tudo que não precisa ir para a imagem fica de fora.
+**/node_modules
+**/dist
+**/dev-dist
+**/.dev-dist
+**/coverage
+**/.vitest
+**/*.tsbuildinfo
+**/test-results
+**/playwright-report
+**/blob-report
+**/.vite
+# Arquivos de ambiente (inclusive deploy/.env.stack, com os segredos da pilha local): nunca entram em imagem.
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.gitignore
+.progresso
+.storage
+.vscode
+.idea
+.claude
+.DS_Store
+*.log
+# Código gerado: o `prisma generate` roda dentro da imagem.
+apps/api/src/generated
+# Testes e material que a imagem não usa
+apps/api/test
+apps/api/**/*.spec.ts
+apps/api/**/*.int-spec.ts
+packages/shared/**/*.spec.ts
+apps/web/**/*.test.ts
+apps/web/**/*.test.tsx
+e2e
+docs
+scripts
+plan
+*.md
+# Entrega: a configuração do Railway e a pilha local não fazem parte de nenhuma imagem
+# (de deploy/ só entra deploy/docker/, com o script de entrada da API).
+.railway
+docker-compose.yml
+deploy/*.example

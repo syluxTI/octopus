@@ -1,0 +1,430 @@
+/*
+ * POLVO — tokens do design system (fonte: docs/anexos/design-system.pdf e docs/PLANEJAMENTO.md §8).
+ *
+ * 1) Tokens do guia, com os nomes do guia (--surface-*, --ink-*, --accent-*, --semantic-alert).
+ * 2) Tokens derivados (acessibilidade e estados) — sempre calculados a partir dos do guia.
+ * 3) Tokens contextuais (--fg, --line, --action-*...): mudam conforme a superfície em que o componente está
+ *    (clara, escura ou destaque), marcada com data-surface.
+ * 4) @theme: expõe tudo ao Tailwind 4. As paletas, tamanhos de fonte, raios e sombras padrão do Tailwind são
+ *    desligados de propósito: nas telas só existem as classes geradas por estes tokens.
+ */
+@import '@fontsource-variable/plus-jakarta-sans/index.css';
+
+:root {
+  /* ── 1. Guia §2: cores ─────────────────────────────────────────────────── */
+  --surface-canvas: #f3f3f1;
+  --surface-card: #ffffff;
+  --surface-dark: #0d0d0d;
+  --ink-primary: #111111;
+  --ink-secondary: #767676;
+  --accent-warm: #d99b38;
+  --accent-slate: #4b748a;
+  --semantic-alert: #e84e1b;
+
+  /* ── 2. Derivados ──────────────────────────────────────────────────────── */
+  /* Texto de apoio corrido (ajuda de campo, descrições): 6:1 sobre o fundo base. --ink-secondary (4,5:1 no
+     cartão) fica para rótulos curtos, frações e unidades, como manda o guia. */
+  --ink-muted: #5c5c5c;
+  /* Texto de erro: o laranja do guia não alcança 4,5:1 em texto pequeno; este alcança (5,7:1 no cartão). */
+  --semantic-alert-ink: #b93a10;
+  --semantic-alert-soft: color-mix(in srgb, var(--semantic-alert) 10%, var(--surface-card));
+  /* Tons profundos do destaque em gradiente: garantem texto branco legível (≥ 4,5:1). */
+  --accent-warm-deep: #8f5f1a;
+  --accent-warm-mid: #9a6a22;
+  --accent-slate-deep: #3a5c6f;
+  --accent-warm-soft: color-mix(in srgb, var(--accent-warm) 18%, var(--surface-card));
+  --accent-slate-soft: color-mix(in srgb, var(--accent-slate) 14%, var(--surface-card));
+  /* Elemento flutuante sobre a zona escura (dica do gráfico histórico). */
+  --surface-dark-raised: #1c1c1c;
+  /* Texto sobre superfícies escuras. */
+  --ink-on-dark: #ffffff;
+  --ink-on-dark-secondary: #a3a3a3;
+
+  /* Guia §4: bordas finas */
+  --line-subtle: rgba(0, 0, 0, 0.12); /* círculo do ícone */
+  --line-pill: rgba(0, 0, 0, 0.15); /* pílulas inativas */
+  --line-input: rgba(0, 0, 0, 0.44); /* contorno de campo: 3:1 (WCAG 1.4.11) */
+
+  /* ── 3. Contextuais (superfície clara é o padrão) ──────────────────────── */
+  --fg: var(--ink-primary);
+  --fg-secondary: var(--ink-secondary);
+  --fg-muted: var(--ink-muted);
+  --line: var(--line-subtle);
+  --line-control: var(--line-pill);
+  --line-field: var(--line-input);
+  --hover-tint: rgba(17, 17, 17, 0.06);
+  --focus-ring: var(--ink-primary);
+  /* Botão circular de ação e pílula ativa: preto sólido; invertem em superfícies escuras/destaque. */
+  --action-bg: var(--surface-dark);
+  --action-fg: #ffffff;
+  --field-bg: var(--surface-card);
+
+  /* ── Geometria (guia §4) ───────────────────────────────────────────────── */
+  --radius-card-size: 1.5rem; /* 24px no celular */
+  --radius-zone-size: 2rem; /* transição curva da zona escura */
+  --space-card: 1.25rem; /* respiro interno: 20px no celular */
+  --space-grid: 0.75rem; /* espaço entre cartões: 12px no celular */
+  --space-page: 1rem; /* margem lateral da página */
+
+  /* ── Movimento ─────────────────────────────────────────────────────────── */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+
+  /* ── Camadas ───────────────────────────────────────────────────────────── */
+  --z-header: 30;
+  --z-notice: 35;
+  --z-overlay: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+
+  /* Grão sutil do fundo atmosférico (ruído gerado em SVG, sem arquivo externo). */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --radius-card-size: 1.75rem; /* 28px */
+    --radius-zone-size: 2.5rem;
+    --space-card: 1.5rem; /* 24px */
+    --space-grid: 1rem; /* 16px */
+    --space-page: 1.5rem;
+  }
+}
+
+/* Superfícies escuras e de destaque: texto branco, bordas claras e ação invertida (guia §5.1). */
+[data-surface='dark'],
+[data-surface='featured'] {
+  --fg: var(--ink-on-dark);
+  --fg-secondary: var(--ink-on-dark-secondary);
+  --fg-muted: #c7c7c7;
+  --line: rgba(255, 255, 255, 0.24);
+  --line-control: rgba(255, 255, 255, 0.3);
+  --line-field: rgba(255, 255, 255, 0.55);
+  --hover-tint: rgba(255, 255, 255, 0.12);
+  --focus-ring: #ffffff;
+  --action-bg: #ffffff;
+  --action-fg: var(--ink-primary);
+  --field-bg: rgba(255, 255, 255, 0.08);
+  color: var(--fg);
+}
+[data-surface='featured'] {
+  --fg-secondary: rgba(255, 255, 255, 0.88);
+  --fg-muted: rgba(255, 255, 255, 0.92);
+  --line: rgba(255, 255, 255, 0.45);
+}
+/* Cartão claro dentro de uma zona escura volta ao padrão. */
+[data-surface='card'],
+[data-surface='glass'],
+[data-surface='canvas'] {
+  --fg: var(--ink-primary);
+  --fg-secondary: var(--ink-secondary);
+  --fg-muted: var(--ink-muted);
+  --line: var(--line-subtle);
+  --line-control: var(--line-pill);
+  --line-field: var(--line-input);
+  --hover-tint: rgba(17, 17, 17, 0.06);
+  --focus-ring: var(--ink-primary);
+  --action-bg: var(--surface-dark);
+  --action-fg: #ffffff;
+  --field-bg: var(--surface-card);
+  color: var(--fg);
+}
+/* Sobre o vidro fosco o fundo varia: o texto secundário usa o tom de apoio, mais escuro. */
+[data-surface='glass'] {
+  --fg-secondary: var(--ink-muted);
+  --field-bg: rgba(255, 255, 255, 0.7);
+}
+
+@theme inline {
+  /* Só os tokens do POLVO: nada de paleta, escala de fonte, raio ou sombra padrão do Tailwind. */
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+
+  --font-sans:
+    'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Cores do guia */
+  --color-canvas: var(--surface-canvas);
+  --color-card: var(--surface-card);
+  --color-dark: var(--surface-dark);
+  --color-ink: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-warm: var(--accent-warm);
+  --color-slate: var(--accent-slate);
+  --color-alert: var(--semantic-alert);
+  /* Derivadas */
+  --color-alert-ink: var(--semantic-alert-ink);
+  --color-alert-soft: var(--semantic-alert-soft);
+  --color-warm-soft: var(--accent-warm-soft);
+  --color-warm-deep: var(--accent-warm-deep);
+  --color-slate-soft: var(--accent-slate-soft);
+  --color-slate-deep: var(--accent-slate-deep);
+  --color-dark-raised: var(--surface-dark-raised);
+  --color-white: #ffffff;
+  --color-overlay: rgba(13, 13, 13, 0.5);
+  /* Contextuais */
+  --color-fg: var(--fg);
+  --color-fg-secondary: var(--fg-secondary);
+  --color-fg-muted: var(--fg-muted);
+  --color-line: var(--line);
+  --color-line-control: var(--line-control);
+  --color-line-field: var(--line-field);
+  --color-hover: var(--hover-tint);
+  --color-action: var(--action-bg);
+  --color-on-action: var(--action-fg);
+  --color-field: var(--field-bg);
+  --color-focus: var(--focus-ring);
+
+  /* Raios (guia §4): cartão 24–28px, pílula completa; "inner" para superfícies internas (menus, áreas de texto). */
+  --radius-card: var(--radius-card-size);
+  --radius-zone: var(--radius-zone-size);
+  --radius-inner: 1.25rem;
+  --radius-tick: 0.5rem;
+  --radius-pill: 9999px;
+
+  /* Medidas nomeadas (guia §4 e §5.2): p-card, gap-cards, size-circle, h-pill, h-pill-sm, h-pill-xs, px-page */
+  --spacing-card: var(--space-card);
+  --spacing-cards: var(--space-grid);
+  --spacing-page: var(--space-page);
+  --spacing-circle: 2.25rem; /* 36px */
+  --spacing-pill: 2.5rem; /* abas principais: 40px */
+  --spacing-pill-sm: 2rem; /* seletores: 32px */
+  --spacing-pill-xs: 1.75rem; /* seletores compactos: 28px */
+  --spacing-field: 2.75rem; /* campos e botões: 44px (alvo de toque) */
+
+  /* Larguras máximas: max-w-shell (conteúdo), max-w-form (login, formulários estreitos), max-w-prose-box */
+  --container-shell: 90rem;
+  --container-form: 27rem;
+  --container-prose-box: 40rem;
+
+  /* Sombras: cartões não têm sombra pesada; só o que flutua (menus, diálogos) ganha uma. */
+  --shadow-card: 0 1px 2px rgba(17, 17, 17, 0.04);
+  --shadow-float: 0 18px 48px -12px rgba(17, 17, 17, 0.28), 0 2px 6px rgba(17, 17, 17, 0.06);
+
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-fade-in: fade-in var(--duration-base) var(--ease-standard);
+  --animate-pop-in: pop-in var(--duration-base) var(--ease-standard);
+  --animate-slide-in-right: slide-in-right var(--duration-slow) var(--ease-standard);
+  --animate-slide-in-left: slide-in-left var(--duration-slow) var(--ease-standard);
+  --animate-slide-in-up: slide-in-up var(--duration-slow) var(--ease-standard);
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-pulse-dot: pulse-dot 1.4s ease-in-out infinite;
+}
+
+/* Animações nomeadas (fora do @theme para existirem mesmo sem a classe animate-*). */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes slide-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/*
+ * ── Escala tipográfica (guia §3) ────────────────────────────────────────────
+ * Classes nomeadas como no guia. Os intervalos (ex.: 56–64px) viram clamp(): menor no celular, maior no desktop.
+ */
+@utility display-score {
+  font-size: clamp(3.5rem, 3.1rem + 1.6vw, 4rem); /* 56–64px */
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+@utility page-title {
+  font-size: clamp(1.75rem, 1.6rem + 0.6vw, 2rem); /* 28–32px */
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+@utility kpi-integer {
+  font-size: clamp(1.625rem, 1.45rem + 0.75vw, 2rem); /* 26–32px */
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+@utility kpi-fraction {
+  font-size: clamp(0.875rem, 0.82rem + 0.25vw, 1rem); /* 14–16px */
+  font-weight: 400;
+  letter-spacing: 0em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+@utility card-label {
+  font-size: clamp(0.8125rem, 0.79rem + 0.12vw, 0.875rem); /* 13–14px */
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+@utility micro-meta {
+  font-size: clamp(0.6875rem, 0.67rem + 0.12vw, 0.75rem); /* 11–12px */
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+}
+/* Derivadas (o guia não define texto corrido nem título de seção): mesma família, mesmos pesos. */
+@utility section-title {
+  font-size: clamp(1.125rem, 1.08rem + 0.25vw, 1.25rem); /* 18–20px */
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+@utility body-text {
+  font-size: 0.9375rem; /* 15px */
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  line-height: 1.5;
+}
+/* Texto digitado: 16px evita o zoom automático do Safari no iPhone. */
+@utility field-text {
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  line-height: 1.4;
+}
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Superfícies (guia §1, §4 e §5.1) ────────────────────────────────────── */
+
+/* Vidro fosco: só sobre o fundo atmosférico. Sem suporte a backdrop-filter, cai para um branco quase opaco. */
+@utility surface-glass {
+  background-color: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background-color: rgba(255, 255, 255, 0.52);
+    -webkit-backdrop-filter: blur(22px) saturate(1.35);
+    backdrop-filter: blur(22px) saturate(1.35);
+  }
+}
+
+/* Destaque: âmbar-marrom + ardósia, com texto branco (um único cartão por grade). */
+@utility surface-featured {
+  background-color: var(--accent-slate-deep);
+  background-image:
+    radial-gradient(120% 90% at 8% 100%, var(--accent-warm-mid) 0%, transparent 62%),
+    radial-gradient(110% 100% at 100% 0%, var(--accent-slate) 0%, transparent 70%),
+    linear-gradient(135deg, var(--accent-warm-deep) 0%, var(--accent-slate-deep) 100%);
+}
+
+/* Fundo atmosférico: luz quente e fria difusas + grão. Só pano de fundo, nunca recebe conteúdo direto. */
+@utility atmosphere {
+  background-color: var(--surface-canvas);
+  background-image:
+    radial-gradient(42% 46% at 34% 38%, color-mix(in srgb, var(--accent-warm) 62%, transparent) 0%, transparent 100%),
+    radial-gradient(38% 44% at 76% 18%, color-mix(in srgb, var(--accent-slate) 46%, transparent) 0%, transparent 100%),
+    radial-gradient(46% 40% at 88% 86%, color-mix(in srgb, var(--accent-warm) 30%, transparent) 0%, transparent 100%);
+}
+@utility atmosphere-soft {
+  background-color: var(--surface-canvas);
+  background-image:
+    radial-gradient(36% 40% at 30% 30%, color-mix(in srgb, var(--accent-warm) 34%, transparent) 0%, transparent 100%),
+    radial-gradient(32% 38% at 82% 12%, color-mix(in srgb, var(--accent-slate) 24%, transparent) 0%, transparent 100%);
+}
+@utility grain {
+  background-image: var(--grain);
+  background-size: 180px 180px;
+  mix-blend-mode: multiply;
+  opacity: 0.14;
+}
+
+/* Esqueleto de carregamento */
+@utility shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, var(--hover-tint) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* Barra de pílulas rolável (celular): rola de lado sem mostrar a barra. */
+@utility scroll-pills {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Alvo de toque de 44px para controles menores (círculos de 36px, pílulas de 28–32px) em telas de toque. */
+@utility touch-target {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
+  }
+}

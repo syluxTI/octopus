@@ -1,0 +1,530 @@
+// Modelo de dados do POLVO — visão geral em docs/PLANEJAMENTO.md §5.
+//
+// Convenções:
+//  - Datas em UTC (timestamptz). O que é "dia" (métricas diárias) é o dia no fuso America/Sao_Paulo.
+//  - Todo dado de negócio pertence a um Workspace (área de trabalho); toda consulta filtra por ele.
+//  - Tokens das redes ficam CIFRADOS (colunas *Enc; envelope AES-256-GCM de infra/crypto). Nunca em claro.
+//  - Enums idênticos aos de packages/shared/src/enums.ts.
+//  - Este arquivo e as migrations pertencem à coordenação: agentes relatam o que falta, não alteram.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ── Enums ───────────────────────────────────────────────────────────────────
+
+/// ADMIN gerencia usuários e enxerga todas as áreas de trabalho; CLIENT só a própria.
+enum Role {
+  ADMIN
+  CLIENT
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+}
+
+/// Rede = onde se faz o login oficial (4 provedores OAuth).
+enum Network {
+  FACEBOOK
+  INSTAGRAM
+  TIKTOK
+  YOUTUBE
+}
+
+/// Destino = formato publicado (5 saídas). YOUTUBE_VIDEO e YOUTUBE_SHORTS usam o mesmo canal.
+enum Destination {
+  FACEBOOK_REELS
+  INSTAGRAM_REELS
+  TIKTOK_VIDEO
+  YOUTUBE_VIDEO
+  YOUTUBE_SHORTS
+}
+
+enum ProfileKind {
+  FACEBOOK_PAGE
+  INSTAGRAM_ACCOUNT
+  TIKTOK_ACCOUNT
+  YOUTUBE_CHANNEL
+}
+
+/// RF-20: ativa, expirada (precisa reconectar) ou com erro.
+enum ConnectionStatus {
+  ACTIVE
+  EXPIRED
+  ERROR
+}
+
+/// UPLOADING (partes chegando) · PROCESSING (lendo propriedades) · READY · REJECTED (fora da regra, ex.: não é 9:16)
+/// · FAILED (erro técnico ao processar)
+enum MediaStatus {
+  UPLOADING
+  PROCESSING
+  READY
+  REJECTED
+  FAILED
+}
+
+enum PublicationMode {
+  NOW
+  SCHEDULED
+}
+
+/// Situação geral, derivada das entregas: SCHEDULED (nenhuma começou) · PROCESSING (há entregas em andamento)
+/// · PUBLISHED (todas publicadas) · PARTIAL (terminou com publicadas e com erro) · FAILED (todas com erro) · CANCELED
+enum PublicationStatus {
+  SCHEDULED
+  PROCESSING
+  PUBLISHED
+  PARTIAL
+  FAILED
+  CANCELED
+}
+
+/// Situação de uma entrega (publicação × perfil × destino).
+/// SCHEDULED (aguardando dueAt) · QUEUED (mensagem na fila) · PUBLISHING (adaptador trabalhando)
+/// · WAITING_LIMIT (limite da plataforma atingido; volta em dueAt) · PUBLISHED · FAILED · CANCELED
+/// · SKIPPED (não enviada de propósito; ver skippedReason — ex.: YouTube já atendido pelo Short)
+enum TargetStatus {
+  SCHEDULED
+  QUEUED
+  PUBLISHING
+  WAITING_LIMIT
+  PUBLISHED
+  /// TikTok (D15): rascunho entregue na caixa de entrada da conta; a pessoa conclui o post no aplicativo.
+  DRAFT_SENT
+  FAILED
+  CANCELED
+  SKIPPED
+}
+
+/// Classificação do erro da rede: decide o que o worker faz.
+/// TRANSIENT (tenta de novo) · RATE_LIMIT (espera liberar) · AUTH (conexão expirada) · CONTENT (rede recusou o conteúdo)
+/// · PERMISSION (falta permissão/escopo) · UNKNOWN
+enum ErrorKind {
+  TRANSIENT
+  RATE_LIMIT
+  AUTH
+  CONTENT
+  PERMISSION
+  UNKNOWN
+}
+
+// ── Acesso ──────────────────────────────────────────────────────────────────
+
+model Workspace {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// Único (a API ainda recusa nomes que só diferem em maiúsculas; o índice fecha a corrida entre duas criações).
+  name      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  users        User[]
+  blocks       Block[]
+  accounts     SocialAccount[]
+  profiles     Profile[]
+  media        MediaAsset[]
+  publications Publication[]
+
+  @@map("workspaces")
+}
+
+model User {
+  id                 String     @id @default(uuid(7)) @db.Uuid
+  workspaceId        String     @db.Uuid
+  role               Role       @default(CLIENT)
+  status             UserStatus @default(ACTIVE)
+  name               String
+  /// Sempre em minúsculas e sem espaços (normalizado na aplicação antes de gravar e de buscar).
+  email              String     @unique
+  /// Argon2id.
+  passwordHash       String
+  /// true quando a senha foi definida por um Admin: o usuário troca no primeiro acesso.
+  mustChangePassword Boolean    @default(false)
+  /// Foto de perfil (RF-26): pequena, fica no banco.
+  photo              Bytes?
+  photoMime          String?
+  photoUpdatedAt     DateTime?  @db.Timestamptz(3)
+  lastLoginAt        DateTime?  @db.Timestamptz(3)
+  createdAt          DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
+
+  workspace    Workspace       @relation(fields: [workspaceId], references: [id])
+  sessions     Session[]
+  media        MediaAsset[]
+  publications Publication[]
+  connections  SocialAccount[]
+  integrations IntegrationSetting[]
+
+  @@index([workspaceId])
+  @@map("users")
+}
+
+model Session {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  /// SHA-256 do token do cookie (o token em claro só existe no navegador).
+  tokenHash  String    @unique
+  userId     String    @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime  @default(now()) @db.Timestamptz(3)
+  /// Limite absoluto; a inatividade é calculada a partir de lastSeenAt.
+  expiresAt  DateTime  @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  ip         String?
+  userAgent  String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// Auditoria. NUNCA gravar token, senha, código OAuth ou corpo de resposta com credenciais em `meta`.
+model AuditLog {
+  id          BigInt   @id @default(autoincrement())
+  workspaceId String?  @db.Uuid
+  userId      String?  @db.Uuid
+  /// Ex.: "auth.login", "auth.login_failed", "connection.created", "publication.created", "user.blocked".
+  action      String
+  entity      String?
+  entityId    String?
+  meta        Json?
+  ip          String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([workspaceId, createdAt])
+  @@index([action, createdAt])
+  /// Contagem de falhas de login por conta na janela (trava de tentativas).
+  @@index([action, entityId, createdAt])
+  @@map("audit_logs")
+}
+
+/// Chaves dos aplicativos das redes e da IA gravadas pelo Admin em Configurações → Integrações. Valem para o
+/// sistema inteiro (não pertencem a uma área de trabalho) e têm precedência sobre o ambiente do servidor.
+model IntegrationSetting {
+  /// "FACEBOOK" | "INSTAGRAM" | "TIKTOK" | "YOUTUBE" (aplicativo da rede) ou "AI" (chave e modelo da IA).
+  key         String   @id
+  /// Identificador público do aplicativo (App ID, Client Key ou Client ID). Não é segredo. Nulo na IA.
+  clientId    String?
+  /// Segredo do aplicativo ou chave da IA, CIFRADO (envelope de infra/crypto, como os tokens). Nunca em claro.
+  secretEnc   String?
+  /// Opções que não são segredo (na IA: {"model": "..."}).
+  options     Json?
+  updatedById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("integration_settings")
+}
+
+// ── Conexões ────────────────────────────────────────────────────────────────
+
+/// Bloco de conexão (RF-16): reúne 1 conta de cada rede.
+model Block {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  workspaceId String   @db.Uuid
+  name        String
+  position    Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id])
+  accounts  SocialAccount[]
+  profiles  Profile[]
+
+  @@unique([workspaceId, name])
+  @@map("blocks")
+}
+
+/// Conta conectada pelo login oficial de uma rede (RF-17 a RF-20). Removida por inteiro ao desconectar
+/// (os tokens somem com ela); os perfis ficam, desligados, para preservar o histórico.
+model SocialAccount {
+  id                    String           @id @default(uuid(7)) @db.Uuid
+  workspaceId           String           @db.Uuid
+  blockId               String           @db.Uuid
+  network               Network
+  /// Identificador do usuário/canal na rede.
+  externalId            String
+  displayName           String
+  username              String?
+  avatarUrl             String?
+  status                ConnectionStatus @default(ACTIVE)
+  /// Motivo legível quando EXPIRED/ERROR (aparece na tela Conexões).
+  statusReason          String?
+  scopes                String[]
+  accessTokenEnc        String
+  refreshTokenEnc       String?
+  accessTokenExpiresAt  DateTime?        @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime?        @db.Timestamptz(3)
+  lastRefreshedAt       DateTime?        @db.Timestamptz(3)
+  lastCheckedAt         DateTime?        @db.Timestamptz(3)
+  /// Dados extras do provedor (nunca tokens).
+  meta                  Json?
+  connectedById         String?          @db.Uuid
+  createdAt             DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime         @updatedAt @db.Timestamptz(3)
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  block       Block     @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  connectedBy User?     @relation(fields: [connectedById], references: [id], onDelete: SetNull)
+  profiles    Profile[]
+
+  /// Uma conta por rede em cada bloco.
+  @@unique([blockId, network])
+  /// A mesma conta não entra em dois blocos da mesma área.
+  @@unique([workspaceId, network, externalId])
+  @@index([status, accessTokenExpiresAt])
+  @@map("social_accounts")
+}
+
+/// O "tentáculo": onde o vídeo é publicado. Fanpage, conta do Instagram, conta do TikTok ou canal do YouTube.
+/// É uma identidade PERMANENTE por área: ao desconectar, socialAccountId/blockId ficam nulos (removedAt preenchido)
+/// e o histórico de publicações e métricas continua apontando para a mesma linha; ao reconectar, a linha é reaproveitada.
+model Profile {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  workspaceId     String           @db.Uuid
+  blockId         String?          @db.Uuid
+  socialAccountId String?          @db.Uuid
+  kind            ProfileKind
+  network         Network
+  externalId      String
+  name            String
+  username        String?
+  avatarUrl       String?
+  /// Endereço público do perfil na rede.
+  url             String?
+  status          ConnectionStatus @default(ACTIVE)
+  statusReason    String?
+  /// Token próprio do perfil quando a rede usa um (token de Página do Facebook). Cifrado.
+  tokenEnc        String?
+  tokenExpiresAt  DateTime?        @db.Timestamptz(3)
+  /// Desligado pelo usuário: não aparece na seleção de destinos, mas continua conectado.
+  enabled         Boolean          @default(true)
+  followerCount   Int?
+  meta            Json?
+  removedAt       DateTime?        @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @db.Timestamptz(3)
+
+  workspace     Workspace            @relation(fields: [workspaceId], references: [id])
+  block         Block?               @relation(fields: [blockId], references: [id], onDelete: SetNull)
+  socialAccount SocialAccount?       @relation(fields: [socialAccountId], references: [id], onDelete: SetNull)
+  targets       PublicationTarget[]
+  metrics       ProfileMetricDaily[]
+
+  /// RN-02: uma fanpage (ou qualquer perfil) pertence a um único bloco — existe uma única linha por perfil na área.
+  @@unique([workspaceId, kind, externalId])
+  @@index([blockId])
+  @@index([socialAccountId])
+  @@map("profiles")
+}
+
+// ── Mídia e publicações ─────────────────────────────────────────────────────
+
+/// Vídeo enviado (RF-07). Só fica READY se passar na validação (RN-01: vertical 9:16).
+model MediaAsset {
+  id              String      @id @default(uuid(7)) @db.Uuid
+  workspaceId     String      @db.Uuid
+  uploadedById    String      @db.Uuid
+  originalName    String
+  /// Chave do arquivo no armazenamento (infra/storage).
+  storageKey      String      @unique
+  sizeBytes       BigInt
+  mimeType        String
+  sha256          String?
+  status          MediaStatus @default(UPLOADING)
+  rejectionReason String?
+  durationMs      Int?
+  width           Int?
+  height          Int?
+  fps             Float?
+  videoCodec      String?
+  audioCodec      String?
+  bitrateKbps     Int?
+  container       String?
+  thumbnailKey    String?
+  /// Estado do envio em partes (id do upload, partes recebidas). Apagado ao concluir.
+  uploadState     Json?
+  createdAt       DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @db.Timestamptz(3)
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id])
+  uploadedBy   User          @relation(fields: [uploadedById], references: [id])
+  publications Publication[]
+
+  @@index([workspaceId, createdAt])
+  @@map("media_assets")
+}
+
+/// Uma publicação = 1 vídeo + texto-base + destinos. É o item da Biblioteca (RF-22).
+model Publication {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  workspaceId      String            @db.Uuid
+  createdById      String            @db.Uuid
+  mediaAssetId     String            @db.Uuid
+  /// Publicações criadas juntas (lote de vídeos) compartilham o mesmo batchId.
+  batchId          String?           @db.Uuid
+  baseText         String
+  mode             PublicationMode
+  /// Preenchido quando mode = SCHEDULED.
+  scheduledAt      DateTime?         @db.Timestamptz(3)
+  status           PublicationStatus @default(SCHEDULED)
+  /// Contadores mantidos pelo worker (evitam contar entregas a cada listagem).
+  targetsTotal     Int               @default(0)
+  targetsPublished Int               @default(0)
+  targetsFailed    Int               @default(0)
+  firstPublishedAt DateTime?         @db.Timestamptz(3)
+  finishedAt       DateTime?         @db.Timestamptz(3)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+
+  workspace  Workspace           @relation(fields: [workspaceId], references: [id])
+  createdBy  User                @relation(fields: [createdById], references: [id])
+  mediaAsset MediaAsset          @relation(fields: [mediaAssetId], references: [id])
+  texts      PublicationText[]
+  targets    PublicationTarget[]
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, status])
+  @@index([batchId])
+  @@map("publications")
+}
+
+/// Texto final de um destino (RF-09, RF-10). RN-03: vale o que está aqui no momento de publicar.
+model PublicationText {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  publicationId String      @db.Uuid
+  destination   Destination
+  /// Só YouTube (vídeo e Shorts).
+  title         String?
+  /// Legenda/descrição, já com as hashtags.
+  body          String
+  /// Opções do destino (privacidade no TikTok/YouTube etc.). Formato em packages/shared (destinationOptionsSchema).
+  options       Json?
+  aiGenerated   Boolean     @default(false)
+  edited        Boolean     @default(false)
+  aiModel       String?
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @db.Timestamptz(3)
+
+  publication Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@unique([publicationId, destination])
+  @@map("publication_texts")
+}
+
+/// A ENTREGA: publicação × perfil × destino. É o que a fila processa (RF-13 a RF-15, RF-23).
+model PublicationTarget {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  workspaceId   String       @db.Uuid
+  publicationId String       @db.Uuid
+  profileId     String       @db.Uuid
+  destination   Destination
+  /// Redundante com o destino; escolhe a fila e simplifica filtros.
+  network       Network
+  status        TargetStatus @default(SCHEDULED)
+  /// Quando deve ir (ou voltar) para a fila: horário agendado, próxima tentativa ou liberação do limite.
+  dueAt         DateTime     @db.Timestamptz(3)
+  attempts      Int          @default(0)
+  errorKind     ErrorKind?
+  errorCode     String?
+  /// Motivo legível do erro (RF-14). Sem tokens.
+  errorMessage  String?
+  skippedReason String?
+  queuedAt      DateTime?    @db.Timestamptz(3)
+  startedAt     DateTime?    @db.Timestamptz(3)
+  publishedAt   DateTime?    @db.Timestamptz(3)
+  finishedAt    DateTime?    @db.Timestamptz(3)
+  /// Identificador e link do post na rede (RF-23).
+  externalId    String?
+  permalink     String?
+  /// Estado do adaptador para retomar um envio (id do contêiner, sessão de upload, publish_id). Sem tokens.
+  platformState Json?
+  /// Opções só deste perfil, por cima das do destino em PublicationText (ex.: privacidade por conta do TikTok).
+  options       Json?
+  // Últimos números coletados (acumulados). null = ainda não coletado ou a rede não fornece.
+  views         Int?
+  likes         Int?
+  comments      Int?
+  shares        Int?
+  saves         Int?
+  metricsAt     DateTime?    @db.Timestamptz(3)
+  /// Próxima coleta de métricas (null = não coletar mais).
+  nextMetricsAt DateTime?    @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @db.Timestamptz(3)
+
+  publication Publication         @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  profile     Profile             @relation(fields: [profileId], references: [id])
+  metrics     TargetMetricDaily[]
+
+  @@unique([publicationId, profileId, destination])
+  /// Agendador: entregas vencidas por situação.
+  @@index([status, dueAt])
+  /// Limite da plataforma: publicações do perfil nas últimas 24h.
+  @@index([profileId, destination, publishedAt])
+  @@index([workspaceId, publishedAt])
+  /// Dashboard: entregas criadas no período, por situação.
+  @@index([workspaceId, createdAt])
+  @@index([nextMetricsAt])
+  @@map("publication_targets")
+}
+
+// ── Métricas ────────────────────────────────────────────────────────────────
+
+/// Números de uma entrega em um dia (dia no fuso de Brasília). A coleta do mesmo dia sobrescreve a linha.
+/// Acumulado (views…) pode ser null quando a rede não fornece a métrica; o ganho do dia (…Delta) é 0 nesse caso.
+model TargetMetricDaily {
+  targetId      String      @db.Uuid
+  date          DateTime    @db.Date
+  workspaceId   String      @db.Uuid
+  profileId     String      @db.Uuid
+  destination   Destination
+  views         Int?
+  likes         Int?
+  comments      Int?
+  shares        Int?
+  saves         Int?
+  viewsDelta    Int         @default(0)
+  likesDelta    Int         @default(0)
+  commentsDelta Int         @default(0)
+  sharesDelta   Int         @default(0)
+  savesDelta    Int         @default(0)
+  collectedAt   DateTime    @default(now()) @db.Timestamptz(3)
+
+  target PublicationTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@id([targetId, date])
+  @@index([workspaceId, date])
+  @@index([profileId, date])
+  @@map("target_metrics_daily")
+}
+
+/// Seguidores de um perfil em um dia e o ganho do dia (RF-03). Na primeira medição o ganho é 0.
+model ProfileMetricDaily {
+  profileId      String   @db.Uuid
+  date           DateTime @db.Date
+  workspaceId    String   @db.Uuid
+  followers      Int?
+  followersDelta Int      @default(0)
+  collectedAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, date])
+  @@index([workspaceId, date])
+  @@map("profile_metrics_daily")
+}

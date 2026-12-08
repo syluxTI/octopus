@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Obrigatorios para a injecao de dependencia do Nest (decorators "legados" + metadados de tipo).
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    // "multer": sem isso o namespace global Express.Multer (de @types/multer) nao e carregado.
+    "types": ["node", "multer"],
+    "rootDir": ".",
+    "noEmit": true
+  },
+  "include": ["src", "test", "prisma", "prisma.config.ts", "vitest.config.ts"]
+}

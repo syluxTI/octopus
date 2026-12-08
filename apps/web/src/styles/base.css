@@ -1,0 +1,112 @@
+/* Base global do POLVO: fundo, tipografia padrão, foco visível, rolagem e preferências de acessibilidade. */
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+  }
+
+  body {
+    min-height: 100dvh;
+    margin: 0;
+    background-color: var(--surface-canvas);
+    color: var(--fg);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    letter-spacing: -0.005em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  #root {
+    min-height: 100dvh;
+    isolation: isolate;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Foco visível em tudo que é interativo: anel de 2px com afastamento, na cor do texto da superfície. */
+  :where(
+      a,
+      button,
+      input,
+      select,
+      textarea,
+      summary,
+      [role='button'],
+      [role='tab'],
+      [role='radio'],
+      [role='menuitem'],
+      [role='option'],
+      [role='switch'],
+      [role='checkbox'],
+      [tabindex]
+    ):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--accent-warm) 38%, transparent);
+    color: var(--ink-primary);
+  }
+
+  ::placeholder {
+    color: var(--fg-secondary);
+    opacity: 1;
+  }
+
+  button,
+  [role='button'],
+  [role='radio'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='option'],
+  label[for] {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  /* Rolagem discreta */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-control) transparent;
+  }
+}
+
+/* Movimento reduzido: sem animações decorativas; transições viram troca quase imediata. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Contraste aumentado: bordas e texto secundário mais fortes. */
+@media (prefers-contrast: more) {
+  :root {
+    --line-subtle: rgba(0, 0, 0, 0.5);
+    --line-pill: rgba(0, 0, 0, 0.6);
+    --line-input: rgba(0, 0, 0, 0.8);
+    --ink-secondary: #4a4a4a;
+  }
+}

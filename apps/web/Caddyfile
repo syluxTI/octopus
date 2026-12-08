@@ -1,0 +1,214 @@
+# Caddyfile do contêiner "web" do POLVO: serve o front (build do Vite em /srv) e encaminha /api/* para a API pela
+# rede interna. O navegador só fala com esta origem: o cookie de sessão vale sem CORS.
+#
+# Variáveis de ambiente (substituídas ANTES da leitura do arquivo; todas têm padrão):
+#   PORT                   porta de escuta (padrão 8080)
+#   API_HOST, API_PORT     nome e porta da API na rede interna (padrão api e 3433; no Railway, o nome privado do serviço api)
+#   TRUSTED_PROXIES        faixas (CIDR) dos proxies confiáveis À FRENTE do Caddy, separadas por espaço.
+#                          Padrão: vazio = NENHUM (o IP do cliente é o da conexão; cabeçalhos de IP vindos de fora
+#                          são ignorados). É o certo quando não há proxy à frente, como na pilha local.
+#                          No Railway a borda fica à frente: veja o valor e como conferir em docs/DEPLOY.md.
+#   CLIENT_IP_HEADERS      cabeçalho em que o proxy confiável informa o IP do cliente (padrão X-Real-IP, o da borda
+#                          do Railway). Só é lido em conexões vindas de TRUSTED_PROXIES.
+#   API_MAX_BODY           maior corpo aceito em /api/* em geral (padrão 3MB: JSON de até 2 MB e foto de perfil de 2 MiB)
+#   API_MAX_UPLOAD_PART    maior corpo aceito no envio de uma parte de vídeo pela API (padrão 65MB: o teto de
+#                          MEDIA_PART_BYTES é 64 MiB; quem confere o tamanho exato de cada parte é a API)
+#   API_RESPONSE_TIMEOUT   espera máxima pelo início da resposta da API (padrão 330s: a adaptação de texto pela IA
+#                          pode levar até AI_TIMEOUT_SECONDS, cujo teto é 300 s)
+#   CSP_STORAGE_ORIGINS    origens do armazenamento S3 liberadas na política de conteúdo para o envio direto das partes
+#                          e a reprodução do vídeo (padrão https: = qualquer origem https; em produção pode ser
+#                          restringido ao endereço do bucket, ver docs/DEPLOY.md). Sem aspas duplas.
+
+# Cabeçalhos de TODA resposta (arquivos, API e erros). "?" = só define se a resposta ainda não tiver
+# (a API manda os dela, pelo helmet).
+(cabecalhos_globais) {
+	header {
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "no-referrer"
+		-Server
+	}
+}
+
+# Encaminhamento para a API: o que vale para todas as rotas.
+(para_api) {
+	# IP do cliente em formato canônico: UM único endereço, decidido pelo Caddy ({client_ip} = o que o proxy
+	# confiável informou em CLIENT_IP_HEADERS, ou o endereço da própria conexão quando ela não vem de proxy
+	# confiável). Qualquer X-Forwarded-For/X-Real-IP mandado pelo cliente é descartado aqui.
+	# Por isso a API roda com TRUST_PROXY=1: confia exatamente neste salto (o Caddy) e lê esse único endereço.
+	# X-Forwarded-Proto e X-Forwarded-Host são definidos pelo próprio Caddy (repassados quando vêm de proxy
+	# confiável; senão, os desta conexão).
+	header_up X-Real-IP {client_ip}
+	header_up X-Forwarded-For {client_ip}
+}
+
+{
+	# Sem API de administração: cada publicação é um contêiner novo, não há "caddy reload".
+	admin off
+	# Não gravar autosave.json (sistema de arquivos somente leitura).
+	persist_config off
+	# O TLS termina na borda (Railway); aqui dentro é HTTP puro.
+	auto_https off
+	# No SIGTERM: para de aceitar conexões e espera até 10 s pelas requisições em andamento (o padrão é esperar
+	# para sempre; o fluxo de tempo real ficaria aberto). O navegador reconecta sozinho.
+	grace_period 10s
+
+	log {
+		output stdout
+		format json
+	}
+
+	servers {
+		# Quem pode nos dizer o IP real do cliente: só conexões vindas destas faixas. Lista vazia = ninguém
+		# (conferido no Caddy 2.11.9: sem faixas, um X-Real-IP forjado é ignorado).
+		trusted_proxies static {$TRUSTED_PROXIES:}
+		client_ip_headers {$CLIENT_IP_HEADERS:X-Real-IP}
+	}
+}
+
+:{$PORT:8080} {
+	log {
+		output stdout
+		# Fora do log: o código e o `state` do retorno do login das redes, o token CSRF e o endereço assinado do
+		# armazenamento (redirecionamento do vídeo). Cookie e Authorization o Caddy já omite por padrão.
+		format filter {
+			wrap json
+			request>uri query {
+				replace code REDACTED
+				replace state REDACTED
+				replace token REDACTED
+			}
+			request>headers>X-Csrf-Token delete
+			resp_headers>Location delete
+		}
+	}
+	# Não poluir o log (o Railway limita as linhas por segundo de cada réplica).
+	log_skip /healthz
+	log_skip /assets/*
+
+	import cabecalhos_globais
+
+	# 1) Saúde do próprio Caddy (verificação do Railway/Compose). Não depende da API.
+	handle /healthz {
+		header Cache-Control "no-store"
+		respond "ok" 200
+	}
+
+	# 2a) Tempo real (SSE): GET /api/v1/stream. SEM buffer (cada evento sai na hora), SEM compressão (seguraria o
+	#     fluxo) e sem limite de tempo da resposta: a conexão fica aberta e a API manda um ping a cada 25 s.
+	@stream path /api/v1/stream
+	handle @stream {
+		reverse_proxy {$API_HOST:api}:{$API_PORT:3433} {
+			import para_api
+			flush_interval -1
+			transport http {
+				dial_timeout 3s
+				keepalive 3s
+			}
+		}
+	}
+
+	# 2b) API: mesma origem, sem tirar o prefixo /api.
+	@api path /api /api/*
+	handle @api {
+		# zstd/gzip conforme Accept-Encoding, só para tipos de texto (JSON); vídeo e imagem passam como estão.
+		encode zstd gzip
+
+		# Limites de corpo. Os dois seletores são mutuamente exclusivos de propósito: dois limites na mesma
+		# requisição se somariam e valeria o menor.
+		@uploadPart path_regexp ^/api/v1/media/uploads/[^/]+/parts/[0-9]+$
+		@otherApi not path_regexp ^/api/v1/media/uploads/[^/]+/parts/[0-9]+$
+		request_body @uploadPart {
+			max_size {$API_MAX_UPLOAD_PART:65MB}
+		}
+		request_body @otherApi {
+			max_size {$API_MAX_BODY:3MB}
+		}
+
+		reverse_proxy {$API_HOST:api}:{$API_PORT:3433} {
+			import para_api
+
+			# Segura a requisição por até 5 s enquanto a API reinicia (publicação). Só há nova tentativa quando
+			# a conexão nem chegou a abrir: nada é enviado duas vezes.
+			lb_try_duration 5s
+			lb_try_interval 250ms
+
+			transport http {
+				dial_timeout 3s
+				response_header_timeout {$API_RESPONSE_TIMEOUT:330s}
+				# Tem de ser MENOR que o tempo em que o Node fecha conexões ociosas (padrão: 5 s). Se o proxy
+				# reaproveitasse uma conexão que a API acabou de fechar, um POST viraria 502.
+				keepalive 3s
+			}
+		}
+	}
+
+	# 3) Front (arquivos estáticos).
+	handle {
+		root * /srv
+		encode zstd gzip
+
+		header {
+			# script: só os do próprio build. style: 'unsafe-inline' porque bibliotecas da interface injetam <style>.
+			# img: fotos dos perfis vêm das CDNs das redes (muitos domínios) -> https:. media/connect: o vídeo e
+			# as partes do envio vão direto ao armazenamento S3 quando ele está ligado (CSP_STORAGE_ORIGINS).
+			Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: {$CSP_STORAGE_ORIGINS:https:}; connect-src 'self' {$CSP_STORAGE_ORIGINS:https:}; worker-src 'self' blob:; manifest-src 'self'"
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+			X-Frame-Options "DENY"
+			Cross-Origin-Opener-Policy "same-origin"
+		}
+
+		# 3a) Arquivos com hash no nome (Vite): cache longo. Se não existir -> 404 (sem cair no index.html).
+		@hashed path /assets/*
+		handle @hashed {
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+
+		# 3b) Pedido com extensão de arquivo estático que NÃO existe -> 404 de verdade
+		#     (sem isto, um /icone.png ausente devolveria o index.html com 200).
+		@missingStatic {
+			path *.js *.mjs *.css *.map *.json *.webmanifest *.txt *.xml *.ico *.png *.jpg *.jpeg *.gif *.svg *.webp *.avif *.woff *.woff2 *.ttf *.wasm *.mp4 *.mov
+			not file {path}
+		}
+		handle @missingStatic {
+			error 404
+		}
+
+		# 3c) Todo o resto: arquivo real ou o index.html (rotas do React Router). Sempre revalida (ETag -> 304 barato):
+		#     uma versão nova do front aparece no próximo carregamento.
+		handle {
+			header Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server
+		}
+	}
+
+	# Erros gerados pelo próprio Caddy (API fora do ar, corpo grande demais, 404 de arquivo).
+	handle_errors {
+		import cabecalhos_globais
+		header Cache-Control "no-store"
+
+		# Em /api o corpo segue o formato de erro do contrato (statusCode, code, message), para a tela mostrar
+		# uma mensagem em vez de falhar ao ler a resposta.
+		@apiTooLarge {
+			path /api /api/*
+			expression `{err.status_code} == 413`
+		}
+		handle @apiTooLarge {
+			header Content-Type "application/json; charset=utf-8"
+			respond `{"statusCode":413,"code":"PAYLOAD_TOO_LARGE","message":"O envio é maior que o permitido."}` 413
+		}
+
+		@apiError path /api /api/*
+		handle @apiError {
+			header Content-Type "application/json; charset=utf-8"
+			respond `{"statusCode":{err.status_code},"code":"SERVICE_UNAVAILABLE","message":"O servidor não respondeu. Tente de novo em instantes."}` {err.status_code}
+		}
+
+		handle {
+			header Content-Type "text/plain; charset=utf-8"
+			respond "{err.status_code} {err.status_text}" {err.status_code}
+		}
+	}
+}
