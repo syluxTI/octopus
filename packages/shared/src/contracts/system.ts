@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { destinationSchema, networkSchema, targetStatusSchema } from '../enums.js';
+import { commentStatusSchema, destinationSchema, networkSchema, targetStatusSchema } from '../enums.js';
 import { idSchema, isoDateTimeSchema } from '../fields.js';
 
 /**
@@ -51,7 +51,30 @@ export const appConfigResponseSchema = z.object({
   aiEnabled: z.boolean(),
   /** Tamanho máximo de um vídeo, em bytes. */
   mediaMaxBytes: z.number().int(),
+  /**
+   * Espaço dos vídeos (decisão P6): os arquivos ficam guardados até o armazenamento chegar perto do teto; aí os
+   * mais antigos, já publicados, têm o arquivo removido (histórico, miniatura e métricas continuam).
+   * `quotaBytes` null = sem teto configurado (nada é removido sozinho). A API sempre preenche.
+   */
+  storage: z
+    .object({ usedBytes: z.number().int(), quotaBytes: z.number().int().nullable() })
+    .optional(),
 });
+
+/**
+ *   GET /public/legal   público → LegalInfoResponse   (dados das páginas públicas de Privacidade, Termos e Exclusão
+ *                                                      de dados, exigidas pelas plataformas para aprovar os aplicativos)
+ */
+export const legalInfoResponseSchema = z.object({
+  appName: z.string(),
+  /** Quem opera o serviço (razão social ou nome fantasia). */
+  companyName: z.string(),
+  /** E-mail de contato para privacidade e pedidos de exclusão. null = não configurado. */
+  contactEmail: z.string().nullable(),
+  /** Endereço público do sistema (APP_URL). */
+  appUrl: z.string(),
+});
+export type LegalInfoResponse = z.infer<typeof legalInfoResponseSchema>;
 export type AppConfigResponse = z.infer<typeof appConfigResponseSchema>;
 
 // ── Tempo real ──────────────────────────────────────────────────────────────
@@ -105,12 +128,21 @@ export const metricsUpdatedEventSchema = z.object({
   ...baseEvent,
 });
 
+/** Um comentário foi coletado ou mudou de situação (sugestão pronta, resposta publicada, erro). */
+export const commentUpdatedEventSchema = z.object({
+  type: z.literal('comment.updated'),
+  ...baseEvent,
+  commentId: idSchema,
+  status: commentStatusSchema,
+});
+
 export const realtimeEventSchema = z.discriminatedUnion('type', [
   targetUpdatedEventSchema,
   publicationUpdatedEventSchema,
   connectionUpdatedEventSchema,
   mediaUpdatedEventSchema,
   metricsUpdatedEventSchema,
+  commentUpdatedEventSchema,
 ]);
 export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;
 export type RealtimeEventType = RealtimeEvent['type'];

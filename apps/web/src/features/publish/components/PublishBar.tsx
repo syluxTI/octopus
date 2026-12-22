@@ -17,6 +17,10 @@ export interface PublishBarProps {
   scheduleLabel: string | null;
   /** Há conta do TikTok entre os destinos: o resumo lembra que o vídeo vai como rascunho. */
   tiktok: boolean;
+  /** "Texto diferente em cada perfil" está ligado. */
+  variation: boolean;
+  /** Previsão do intervalo entre perfis ("O último perfil de Instagram sai cerca de..."), quando há. */
+  staggerNote: string | null;
   pending: boolean;
   onPublish: () => void;
   /** Recusas do servidor que não pertencem a um passo. */
@@ -35,6 +39,8 @@ export function PublishBar({
   mode,
   scheduleLabel,
   tiktok,
+  variation,
+  staggerNote,
   pending,
   onPublish,
   problems,
@@ -59,6 +65,11 @@ export function PublishBar({
             : 'Agendado: falta escolher a data e a hora.'
           : 'Vai para a fila de envio na hora.'}
       </p>
+      {variation || staggerNote ? (
+        <p data-part="options" className="micro-meta mt-1 text-fg-muted">
+          {[variation ? 'Texto diferente em cada perfil, pela IA.' : null, staggerNote].filter(Boolean).join(' ')}
+        </p>
+      ) : null}
 
       {blocked ? (
         <div id={issuesId} className="mt-4 rounded-inner bg-alert-soft p-3">

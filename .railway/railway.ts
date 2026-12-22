@@ -17,10 +17,10 @@
 //
 // Legenda:  [DOC]  conferido na documentação oficial ou nas tipagens do SDK (02/12/2026)
 //           [CONF] a conferir no primeiro `railway config plan` (o plano B está em docs/DEPLOY.md)
-import { bucket, defineRailway, github, image, postgres, preserve, project, redis, ref, service, volume } from 'railway/iac';
+import { defineRailway, github, image, postgres, preserve, project, redis, service, volume } from 'railway/iac';
 
 // Repositório do GitHub conectado ao Railway ("organização/repositório") e o ramo publicado. ÚNICO ponto a editar.
-const REPOSITORIO = 'ORGANIZACAO/REPOSITORIO';
+const REPOSITORIO = 'syluxTI/octopus';
 const RAMO = 'main';
 
 // Porta interna da API e do worker (a mesma da imagem). O serviço web e as verificações de saúde usam esta porta.
@@ -61,9 +61,10 @@ export default defineRailway((ctx) => {
     // Sem domínio público e sem proxy TCP: só a rede privada alcança a fila.
   });
 
-  // [DOC] Bucket S3 do Railway para os vídeos: sempre privado (acesso por endereços assinados). A região não
-  // pode ser trocada depois de criado: sjc | iad | ams | sin. iad (leste dos EUA) é a mais próxima do Brasil.
-  const videos = bucket('videos', { region: 'iad' });
+  // Vídeos (decisão P6 de 22/12/2026): armazenamento S3 EXTERNO e gratuito (Backblaze B2 ou Cloudflare R2, 10 GB),
+  // em vez do bucket do Railway, que é cobrado por uso. As credenciais ficam em variáveis compartilhadas do projeto
+  // (S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_FORCE_PATH_STYLE); o passo a passo
+  // está em docs/DEPLOY.md, seção 6. Para usar um bucket do Railway, crie-o no painel e aponte as mesmas variáveis.
 
   // ── Ambiente comum a API e worker (validado por apps/api/src/config/env.ts) ────────────────────────────────
   // ctx.shared.NOME aponta para uma VARIÁVEL COMPARTILHADA do projeto (não a cria): definida uma vez no painel,
@@ -85,15 +86,20 @@ export default defineRailway((ctx) => {
     AMQP_URL: fila.env.AMQP_URL,
 
     // Armazenamento S3 (obrigatório com API e worker em serviços separados; a API se recusa a subir sem ele).
-    // [CONF] nomes das saídas do bucket conforme a aba Credentials: BUCKET, ACCESS_KEY_ID, SECRET_ACCESS_KEY,
-    // REGION, ENDPOINT. Se o plano recusar ref() para bucket, crie estas cinco variáveis pelo painel.
     STORAGE_DRIVER: 's3',
-    S3_ENDPOINT: ref(videos, 'ENDPOINT'),
-    S3_REGION: ref(videos, 'REGION'),
-    S3_BUCKET: ref(videos, 'BUCKET'),
-    S3_ACCESS_KEY_ID: ref(videos, 'ACCESS_KEY_ID'),
-    S3_SECRET_ACCESS_KEY: ref(videos, 'SECRET_ACCESS_KEY'),
-    S3_FORCE_PATH_STYLE: 'false', // buckets do Railway usam o nome no subdomínio
+    S3_ENDPOINT: ctx.shared.S3_ENDPOINT,
+    S3_REGION: ctx.shared.S3_REGION,
+    S3_BUCKET: ctx.shared.S3_BUCKET,
+    S3_ACCESS_KEY_ID: ctx.shared.S3_ACCESS_KEY_ID,
+    S3_SECRET_ACCESS_KEY: ctx.shared.S3_SECRET_ACCESS_KEY,
+    S3_FORCE_PATH_STYLE: ctx.shared.S3_FORCE_PATH_STYLE,
+    // Decisão P6: os vídeos ficam guardados até o espaço chegar perto do teto do plano gratuito (10 GB); aí o
+    // worker remove o arquivo dos mais antigos já publicados (histórico, miniatura e métricas continuam).
+    STORAGE_QUOTA_BYTES: '10000000000',
+
+    // Páginas públicas de Privacidade, Termos e Exclusão de dados (exigidas pelas plataformas).
+    LEGAL_COMPANY_NAME: ctx.shared.LEGAL_COMPANY_NAME,
+    LEGAL_CONTACT_EMAIL: ctx.shared.LEGAL_CONTACT_EMAIL,
 
     // Simulação das redes: proibida em produção (a API se recusa a subir com true).
     PROVIDERS_SIMULATION: 'false',
@@ -190,5 +196,5 @@ export default defineRailway((ctx) => {
   });
 
   // O nome é só um rótulo: quem escolhe o projeto é o `railway link`.
-  return project('polvo', { resources: [db, cache, fila, filaDados, videos, api, worker, web] });
+  return project('polvo', { resources: [db, cache, fila, filaDados, api, worker, web] });
 });

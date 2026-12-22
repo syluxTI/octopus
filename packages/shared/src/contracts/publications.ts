@@ -59,9 +59,24 @@ import { pageQuerySchema, paginatedSchema } from '../pagination.js';
  * de tempos em tempos; quando o post concluído fica público, a entrega passa a PUBLISHED (com `publishedAt` do
  * momento em que isso foi percebido, link e métricas). DRAFT_SENT não é cancelável nem reenviável.
  *
- * YOUTUBE + SHORTS no mesmo canal: quando os dois destinos do mesmo canal estão nos alvos e o vídeo tem duração de
- * Short, a API cria as duas entregas mas envia só a de YOUTUBE_SHORTS; a de YOUTUBE_VIDEO nasce SKIPPED com
- * `skippedReason` explicando (decisão D4 do planejamento).
+ * YOUTUBE + SHORTS no mesmo canal (decisão P1 de 22/12/2026, que substitui a D4): quando os dois destinos do mesmo
+ * canal estão nos alvos, são DOIS ENVIOS, um para cada destino, cada um com o seu texto. Nenhuma entrega nasce
+ * SKIPPED por esse motivo. (O YouTube classifica sozinho como Short todo vídeo vertical de até 3 minutos; a tela
+ * avisa que, nesse caso, os dois envios aparecem como Shorts no canal.)
+ *
+ * VARIAÇÃO POR PERFIL (decisão P2; desligada por padrão): com `varyTextPerProfile = true`, a API pede à IA uma
+ * versão diferente do texto de cada destino para CADA perfil (mesma mensagem, redação diferente, dentro dos limites
+ * da rede) e grava em cada entrega (`targets[].text`). Destino com um só perfil usa o próprio texto do destino
+ * (`text = null`). Sem chave da IA: 409 PROVIDER_NOT_CONFIGURED; IA fora do ar: 503 AI_UNAVAILABLE; nada é criado.
+ * Ao ALTERAR o texto de um destino de uma publicação agendada com variação, as versões daquele destino são refeitas.
+ *
+ * INTERVALO ENTRE PERFIS (decisão P2; 0 = todos ao mesmo tempo, o padrão): com `staggerMinutes = N`, os perfis da
+ * MESMA REDE saem escalonados — o 1º no horário da publicação, o 2º N minutos depois, o 3º 2N minutos depois... (na
+ * ordem em que os alvos foram enviados; redes diferentes andam em paralelo). Vale para "agora" e para agendadas; ao
+ * mudar o horário de uma agendada, o escalonamento é mantido. `dueAt` de cada entrega mostra a hora prevista.
+ *
+ * FACEBOOK ACIMA DE 90 SEGUNDOS (decisão P8): o destino FACEBOOK_REELS publica como Reel até 90 s; vídeo mais longo
+ * sai como VÍDEO COMUM da Página, pelo mesmo destino (a tela avisa antes de publicar).
  *
  * ACOMPANHAR (RF-14): cada entrega mostra a situação, o grupo (na fila | publicado | com erro), o motivo do erro
  * e, quando publicada, o link do post. As mudanças chegam pelos eventos `target.updated` e `publication.updated`
@@ -79,6 +94,8 @@ import { pageQuerySchema, paginatedSchema } from '../pagination.js';
 export const MAX_ITEMS_PER_REQUEST = 20;
 export const MAX_TARGETS_PER_REQUEST = 500;
 export const BASE_TEXT_MAX = 5000;
+/** Teto do intervalo entre perfis da mesma rede (decisão P2). */
+export const MAX_STAGGER_MINUTES = 120;
 
 // ── Opções por destino ──────────────────────────────────────────────────────
 export const YOUTUBE_PRIVACY_STATUSES = ['public', 'unlisted', 'private'] as const;
@@ -285,6 +302,15 @@ export const createPublicationsRequestSchema = z
       .max(MAX_TARGETS_PER_REQUEST, 'Perfis demais em uma única publicação'),
     mode: publicationModeSchema,
     scheduledAt: isoDateTimeInputSchema.optional(),
+    /** Texto diferente para cada perfil, gerado pela IA (decisão P2). */
+    varyTextPerProfile: z.boolean().default(false),
+    /** Minutos entre perfis da mesma rede (decisão P2). 0 = todos ao mesmo tempo. */
+    staggerMinutes: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_STAGGER_MINUTES, `O intervalo pode ser de até ${MAX_STAGGER_MINUTES} minutos`)
+      .default(0),
   })
   .superRefine((value, ctx) => {
     if (value.mode === 'SCHEDULED' && !value.scheduledAt) {
@@ -337,6 +363,8 @@ export const publicationMediaSchema = z.object({
   thumbnailUrl: z.string().nullable(),
   contentUrl: z.string(),
   durationMs: z.number().int().nullable(),
+  /** Arquivo removido para liberar espaço (ver `MediaAsset.purgedAt`): não dá para reproduzir nem reutilizar. */
+  purgedAt: isoDateTimeSchema.nullable().optional(),
 });
 
 /** Totais acumulados coletados até agora (null = nenhuma rede forneceu ainda). */
@@ -357,6 +385,9 @@ export const publicationSchema = z.object({
   mode: publicationModeSchema,
   scheduledAt: isoDateTimeSchema.nullable(),
   status: publicationStatusSchema,
+  /** Decisão P2. A API sempre preenche (ausente em cliente antigo = desligado). */
+  varyTextPerProfile: z.boolean().optional(),
+  staggerMinutes: z.number().int().optional(),
   media: publicationMediaSchema,
   /** Destinos presentes nas entregas. */
   destinations: z.array(destinationSchema),
@@ -404,6 +435,11 @@ export const publicationTargetSchema = z.object({
   permalink: z.string().nullable(),
   /** Opções efetivas desta entrega (as do destino com as do perfil por cima). */
   options: optionsRecordSchema,
+  /**
+   * Texto próprio deste perfil (variação por perfil, decisão P2); null = vale o texto do destino. A API sempre
+   * preenche.
+   */
+  text: z.object({ title: z.string().nullable(), body: z.string() }).nullable().optional(),
   metrics: publicationMetricsSchema,
 });
 export type PublicationTarget = z.infer<typeof publicationTargetSchema>;

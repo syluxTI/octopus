@@ -10,6 +10,7 @@ import {
   type PublishOutcome,
 } from '../provider.types.js';
 import { parseSimulationToken, throwSimulatedFailure } from '../simulation/simulation.codec.js';
+import type { DraftInspection, DraftPostCandidate } from './draft-tracking.js';
 import {
   type AdapterState,
   assertTextAccepted,
@@ -36,6 +37,13 @@ import { assertYouTubeDestinationFits } from './youtube.publish.js';
  * determinística: a partir de `SIMULATION_DRAFT_TO_POST_SECONDS` (10 min) depois do envio — o tempo da primeira
  * consulta do acompanhamento — devolve `published` com o id `sim-tt-<hex>` e o link. Antes disso, `draft`.
  * Com `#simular-rascunho-parado` no texto, o rascunho nunca vira post (a entrega fica em "Rascunho no TikTok").
+ * IDENTIFICAÇÃO DO POST (docs/integracoes.md §8.11) — o marcador no texto escolhe o caminho exercitado:
+ *   (sem marcador)             (a) a consulta de situação devolve o id do post depois dos 10 min;
+ *   #simular-rascunho-webhook  (b) a consulta só diz "concluído, sem id" e a lista de vídeos vem vazia: o post só
+ *                              é identificado quando chega o aviso em POST /api/v1/webhooks/tiktok;
+ *   #simular-rascunho-lista    (c) a consulta diz "concluído, sem id" e `listRecentPosts` devolve o vídeo
+ *                              `sim-tt-<hex>`, criado 10 min depois do envio.
+ * O caminho fica gravado no próprio identificador do envio (`sim-tt-rascunho-lista-…`), sem estado global.
  * SEM ESTADO GLOBAL e idempotente: tudo fica no `state` da entrega. O identificador do post nasce na 1ª chamada e
  * é gravado na hora; qualquer chamada posterior com esse estado devolve o MESMO post.
  *
@@ -65,11 +73,17 @@ export const SIMULATION_TEXT_MARKERS = {
   auth: '#simular-expirado',
   /** Só TikTok: o rascunho entregue nunca vira post. */
   draftStays: '#simular-rascunho-parado',
+  /** Só TikTok: o post só é identificado pela lista de vídeos da conta. */
+  draftByList: '#simular-rascunho-lista',
+  /** Só TikTok: o post só é identificado pelo webhook. */
+  draftByWebhook: '#simular-rascunho-webhook',
 } as const;
 
 /** TikTok: o rascunho simulado vira post a partir deste tempo depois do envio. */
 export const SIMULATION_DRAFT_TO_POST_SECONDS = 10 * 60;
-const DRAFT_ID = /^sim-tt-rascunho(-parado)?-([0-9a-f]+)-([0-9a-z]+)$/;
+const DRAFT_ID = /^sim-tt-rascunho(-parado|-lista|-webhook)?-([0-9a-f]+)-([0-9a-z]+)$/;
+
+type DraftInput = { credentials: ProfileCredentials; externalId: string; signal?: AbortSignal };
 
 export const SIMULATION_FAILURE_OPERATION = 'publicar';
 export const SIMULATION_TRANSIENT_FAILURES = 2;
@@ -93,11 +107,19 @@ const NETWORK_SLUG: Record<Network, string> = {
 
 export class SimulationPublishAdapter implements PublishAdapter {
   /** Só TikTok (definido no construtor: nas outras redes o método não existe, como nos adaptadores reais). */
-  checkDraft?: (input: {
+  checkDraft?: (input: DraftInput) => Promise<DraftCheck>;
+  /** Só TikTok: as capacidades de `DraftTracker` (draft-tracking.ts). */
+  inspectDraft?: (input: DraftInput) => Promise<DraftInspection>;
+  listRecentPosts?: (input: {
     credentials: ProfileCredentials;
-    externalId: string;
+    draftExternalId: string;
     signal?: AbortSignal;
-  }) => Promise<DraftCheck>;
+  }) => Promise<DraftPostCandidate[]>;
+  fetchPostLink?: (input: {
+    credentials: ProfileCredentials;
+    postId: string;
+    signal?: AbortSignal;
+  }) => Promise<string | null>;
 
   private readonly label: string;
 
@@ -113,15 +135,28 @@ export class SimulationPublishAdapter implements PublishAdapter {
       }
     }
     if (network === 'TIKTOK') {
-      this.checkDraft = (input) => {
+      /** Confere as credenciais como a rede faria e só então responde. */
+      const guarded = <T>(
+        input: { credentials: ProfileCredentials; signal?: AbortSignal },
+        answer: () => T,
+      ): Promise<T> => {
         try {
           if (input.signal) throwIfAborted(input.signal, network);
           this.assertCredentials(input.credentials);
-          return Promise.resolve(this.draftOf(input.externalId));
+          return Promise.resolve(answer());
         } catch (error) {
           return Promise.reject(error instanceof Error ? error : new Error(String(error)));
         }
       };
+      this.inspectDraft = (input) => guarded(input, () => this.draftOf(input.externalId));
+      this.checkDraft = (input) =>
+        guarded(input, (): DraftCheck => {
+          const inspection = this.draftOf(input.externalId);
+          return inspection.status === 'draft' ? { status: 'draft' } : inspection;
+        });
+      this.listRecentPosts = (input) => guarded(input, () => this.recentPostsOf(input.draftExternalId));
+      this.fetchPostLink = (input) =>
+        guarded(input, (): string | null => this.permalinkOf('TIKTOK_VIDEO', input.postId)).catch(() => null);
     }
   }
 
@@ -192,7 +227,7 @@ export class SimulationPublishAdapter implements PublishAdapter {
       step: 'processing',
       postId:
         this.network === 'TIKTOK'
-          ? `sim-tt-rascunho${text.includes(SIMULATION_TEXT_MARKERS.draftStays) ? '-parado' : ''}-${hex}-` +
+          ? `sim-tt-rascunho${draftVariant(text)}-${hex}-` +
             this.now().getTime().toString(36)
           : `sim-${NETWORK_SLUG[this.network]}-${hex}`,
       // Metade dos posts passa por uma conferência a mais, como uma rede que demora a processar.
@@ -250,8 +285,11 @@ export class SimulationPublishAdapter implements PublishAdapter {
     return `https://simulacao.polvo.invalid/${this.network.toLowerCase()}/${POST_PATH[destination]}/${postId}`;
   }
 
-  /** TikTok: o rascunho vira post a partir de 10 min depois do envio (instante gravado no próprio id). */
-  private draftOf(externalId: string): DraftCheck {
+  /**
+   * TikTok: 10 min depois do envio (instante gravado no próprio id) a pessoa "conclui o post". Daí em diante a
+   * consulta devolve o id do post (sem marcador) ou só "concluído, sem id" (`-lista` e `-webhook`).
+   */
+  private draftOf(externalId: string): DraftInspection {
     const match = DRAFT_ID.exec(externalId);
     if (!match) {
       return {
@@ -260,10 +298,38 @@ export class SimulationPublishAdapter implements PublishAdapter {
         message: 'O TikTok não reconhece este rascunho (simulação).',
       };
     }
-    const [, stays, hex = '', sentAt = ''] = match;
+    const [, variant, hex = '', sentAt = ''] = match;
     const elapsedMs = this.now().getTime() - Number.parseInt(sentAt, 36);
-    if (stays || elapsedMs < SIMULATION_DRAFT_TO_POST_SECONDS * 1000) return { status: 'draft' };
+    if (variant === '-parado' || elapsedMs < SIMULATION_DRAFT_TO_POST_SECONDS * 1000) {
+      return { status: 'draft', completed: false };
+    }
+    if (variant) return { status: 'draft', completed: true };
     const postId = `sim-tt-${hex}`;
     return { status: 'published', externalId: postId, permalink: this.permalinkOf('TIKTOK_VIDEO', postId) };
   }
+
+  /** TikTok: a lista de vídeos públicos só traz o post dos rascunhos `-lista`, depois dos 10 min. */
+  private recentPostsOf(draftExternalId: string): DraftPostCandidate[] {
+    const match = DRAFT_ID.exec(draftExternalId);
+    if (!match || match[1] !== '-lista') return [];
+    const sentAt = Number.parseInt(match[3] ?? '', 36);
+    const postedAt = sentAt + SIMULATION_DRAFT_TO_POST_SECONDS * 1000;
+    if (!Number.isFinite(sentAt) || this.now().getTime() < postedAt) return [];
+    const postId = `sim-tt-${match[2] ?? ''}`;
+    return [
+      {
+        id: postId,
+        createdAt: new Date(postedAt),
+        permalink: this.permalinkOf('TIKTOK_VIDEO', postId),
+        durationSeconds: null,
+      },
+    ];
+  }
+}
+
+function draftVariant(text: string): string {
+  if (text.includes(SIMULATION_TEXT_MARKERS.draftStays)) return '-parado';
+  if (text.includes(SIMULATION_TEXT_MARKERS.draftByList)) return '-lista';
+  if (text.includes(SIMULATION_TEXT_MARKERS.draftByWebhook)) return '-webhook';
+  return '';
 }

@@ -140,9 +140,22 @@ export class PublishSession {
 /** Uma chamada à rede falsa: além do que `fakeFetch` registra, o corpo binário e o corpo JSON já lido. */
 export interface NetCall extends RecordedCall {
   bytes: Buffer | null;
+  /** Campos de texto de um corpo `multipart/form-data` (o arquivo fica em `bytes`); null nos demais corpos. */
+  multipart: Record<string, string> | null;
   json: unknown;
   /** "POST /v27.0/123/media" */
   route: string;
+}
+
+/** Corpo multipart: os campos de texto e os bytes do (único) arquivo. */
+async function multipartOf(body: FormData): Promise<{ fields: Record<string, string>; bytes: Buffer | null }> {
+  const fields: Record<string, string> = {};
+  let bytes: Buffer | null = null;
+  for (const [key, value] of body.entries()) {
+    if (typeof value === 'string') fields[key] = value;
+    else bytes = Buffer.from(await value.arrayBuffer());
+  }
+  return { fields, bytes };
 }
 
 async function bytesOf(body: RequestInit['body']): Promise<Buffer | null> {
@@ -168,10 +181,12 @@ export function fakeNetwork(handler: (call: NetCall, index: number) => FakeReply
 } {
   const calls: NetCall[] = [];
   let bytes: Buffer | null = null;
+  let multipart: Record<string, string> | null = null;
   const fake = fakeFetch((call, index) => {
     const net: NetCall = {
       ...call,
       bytes,
+      multipart,
       json: parseJsonSafe(call.body ?? ''),
       route: `${call.method} ${call.url.pathname}`,
     };
@@ -179,7 +194,14 @@ export function fakeNetwork(handler: (call: NetCall, index: number) => FakeReply
     return handler(net, index) ?? new Error(`chamada inesperada no teste: ${net.route}`);
   });
   const fetchFn: FetchLike = async (input, init) => {
-    bytes = await bytesOf(init?.body);
+    multipart = null;
+    if (init?.body instanceof FormData) {
+      const parsed = await multipartOf(init.body);
+      multipart = parsed.fields;
+      bytes = parsed.bytes;
+    } else {
+      bytes = await bytesOf(init?.body);
+    }
     return fake.fetch(input, init);
   };
   return { http: new ProviderHttpClient(fetchFn), calls, routes: () => calls.map((call) => call.route) };

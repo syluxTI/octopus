@@ -187,7 +187,7 @@ function defaultsFor(status: TargetStatus, at: Date, n: number): Partial<TargetC
     case 'CANCELED':
       return { finishedAt: at };
     case 'SKIPPED':
-      return { finishedAt: at, skippedReason: 'Atendido pelo Short.' };
+      return { finishedAt: at, skippedReason: 'Não enviado de propósito.' };
   }
 }
 

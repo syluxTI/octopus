@@ -21,7 +21,10 @@ import {
   dayTimeText,
   describeTarget,
   groupByBlock,
+  isMediaPurged,
   nextSafetyRefetch,
+  ownTextOf,
+  publicationOptionNotes,
   publicationWhenText,
   remainingText,
   SAFETY_REFETCH,
@@ -68,6 +71,24 @@ describe('describeTarget — pílula e complemento de cada situação (RF-14)', 
       label: 'Na fila',
       detail: null,
     });
+  });
+
+  it('com intervalo entre perfis (P2), a entrega de "publicar agora" que ainda não saiu mostra a hora prevista, em Brasília', () => {
+    const later = targetFixture({ status: 'SCHEDULED', dueAt: '2026-12-02T15:10:00.000Z' });
+    expect(describeTarget(later, 'NOW', TODAY, 5)).toMatchObject({
+      group: 'QUEUE',
+      label: 'Na fila',
+      detail: 'previsto às 12:10',
+    });
+    // Virou o dia em Brasília: a previsão diz o dia.
+    const tomorrow = { ...later, dueAt: '2026-12-03T03:10:00.000Z' };
+    expect(describeTarget(tomorrow, 'NOW', TODAY, 60).detail).toBe('previsto amanhã às 00:10');
+    // Agendada: `dueAt` já é a hora de cada perfil.
+    expect(describeTarget(later, 'SCHEDULED', TODAY, 5)).toMatchObject({ label: 'Agendado', detail: 'hoje às 12:10' });
+    // Nova tentativa e entrega que já saiu não mudam.
+    expect(describeTarget({ ...later, attempts: 1 }, 'NOW', TODAY, 5).detail).toBe('nova tentativa às 12:10');
+    expect(describeTarget(byId(T.queued), 'NOW', TODAY, 5).detail).toBeNull();
+    expect(describeTarget(byId(T.published), 'NOW', TODAY, 5).detail).toBe('hoje às 11:58');
   });
 
   it('nova tentativa pendente (SCHEDULED com tentativas): diz a hora e guarda o erro anterior como observação', () => {
@@ -186,7 +207,7 @@ describe('describeTarget — pílula e complemento de cada situação (RF-14)', 
     expect(describeTarget(byId(T.skipped), 'NOW', TODAY)).toMatchObject({
       group: 'OTHER',
       label: 'Não enviado',
-      note: 'Vídeo com duração de Short: enviado só como Shorts neste canal.',
+      note: 'Entrega dispensada antes do envio.',
     });
     expect(describeTarget(byId(T.canceled), 'NOW', TODAY)).toMatchObject({
       group: 'OTHER',
@@ -424,5 +445,39 @@ describe('recusas das ações', () => {
       title: 'Não foi possível reenviar as falhas de 2 vídeos',
       message: 'Erro interno.',
     });
+  });
+});
+
+describe('opções da publicação e texto próprio (P2), vídeo com arquivo removido (P6)', () => {
+  it('descreve só as opções ligadas', () => {
+    expect(publicationOptionNotes({})).toEqual([]);
+    expect(publicationOptionNotes({ varyTextPerProfile: false, staggerMinutes: 0 })).toEqual([]);
+    expect(publicationOptionNotes({ varyTextPerProfile: true, staggerMinutes: 0 })).toEqual([
+      'Texto diferente em cada perfil',
+    ]);
+    expect(publicationOptionNotes({ varyTextPerProfile: true, staggerMinutes: 1 })).toEqual([
+      'Texto diferente em cada perfil',
+      'Intervalo de 1 minuto entre perfis da mesma rede',
+    ]);
+    expect(publicationOptionNotes({ staggerMinutes: 90 })).toEqual([
+      'Intervalo de 1 hora e 30 minutos entre perfis da mesma rede',
+    ]);
+  });
+
+  it('texto próprio pronto para copiar: título e corpo quando há título; null quando vale o texto da rede', () => {
+    expect(ownTextOf(targetFixture())).toBeNull();
+    expect(ownTextOf(targetFixture({ text: null }))).toBeNull();
+    expect(ownTextOf(targetFixture({ text: { title: null, body: ' Legenda só deste perfil ' } }))).toBe(
+      'Legenda só deste perfil',
+    );
+    expect(ownTextOf(targetFixture({ text: { title: 'Título próprio', body: 'Descrição própria' } }))).toBe(
+      'Título próprio\n\nDescrição própria',
+    );
+  });
+
+  it('sabe quando o arquivo do vídeo foi removido', () => {
+    expect(isMediaPurged({})).toBe(false);
+    expect(isMediaPurged({ purgedAt: null })).toBe(false);
+    expect(isMediaPurged({ purgedAt: '2026-12-01T03:00:00.000Z' })).toBe(true);
   });
 });

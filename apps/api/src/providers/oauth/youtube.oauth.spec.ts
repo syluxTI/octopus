@@ -52,14 +52,15 @@ describe('YouTubeOAuthProvider', () => {
       redirect_uri: REDIRECT,
       response_type: 'code',
       scope:
-        'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly',
+        'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/youtube.force-ssl',
       access_type: 'offline',
       prompt: 'consent',
       state: 'estado-1',
     });
     expect(provider.usesPkce).toBe(false);
     expect(provider.scopes).toEqual(YOUTUBE_OAUTH_SCOPES);
-    expect(provider.scopes.join(' ')).not.toContain('force-ssl');
+    // Onda 6: comentários.
+    expect(provider.scopes).toContain('https://www.googleapis.com/auth/youtube.force-ssl');
   });
 
   it('troca o código por tokens', async () => {

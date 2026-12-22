@@ -15,6 +15,7 @@ import { PasswordModule } from './infra/password/password.module.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CommentsModule } from './modules/comments/comments.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { IntegrationsModule } from './modules/integrations/integrations.module.js';
@@ -26,8 +27,10 @@ import { PublishingModule } from './modules/publishing/publishing.module.js';
 import { SystemModule } from './modules/system/system.module.js';
 import { TextsModule } from './modules/texts/texts.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
 import { MetricsProvidersModule } from './providers/metrics/metrics-providers.module.js';
+import { CommentProvidersModule } from './providers/comments/comment-providers.module.js';
 import { ProvidersModule } from './providers/providers.module.js';
 import { PublishProvidersModule } from './providers/publish/publish-providers.module.js';
 import { WorkerModule } from './worker/worker.module.js';
@@ -69,6 +72,7 @@ import { WorkerModule } from './worker/worker.module.js';
     ProvidersModule,
     PublishProvidersModule,
     MetricsProvidersModule,
+    CommentProvidersModule,
     // Módulos de funcionalidade. A ORDEM importa: o Nest registra as rotas na ordem dos módulos, e as rotas
     // estáticas precisam vir antes das dinâmicas do mesmo recurso (ex.: /users/algo antes de /users/:id).
     SystemModule,
@@ -82,7 +86,9 @@ import { WorkerModule } from './worker/worker.module.js';
     PublicationsModule,
     PublishingModule,
     MetricsModule,
+    WebhooksModule,
     DashboardModule,
+    CommentsModule,
     IntegrationsModule,
   ],
   providers: [

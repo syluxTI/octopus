@@ -23,6 +23,7 @@ import {
   profileGroups,
   publishSummary,
   scheduledInstant,
+  staggerForecast,
   stepTitleId,
   suggestedYoutubeDestination,
   type ServerProblem,
@@ -80,6 +81,9 @@ function focusStep(step: StepId): void {
 /** Reutilizar (RF-25): põe no rascunho o vídeo e o texto-base da publicação de origem. */
 function applyReuse(store: PublishDraftStore, source: ReuseSource): void {
   const { publication, media } = source;
+  const goneTitle = source.purged
+    ? 'O arquivo do vídeo desta publicação foi removido para liberar espaço'
+    : 'O vídeo desta publicação não está mais disponível';
   const draft = store.getState();
   const existing = media ? draft.videos.find((video) => video.mediaId === media.id) : undefined;
 
@@ -102,15 +106,9 @@ function applyReuse(store: PublishDraftStore, source: ReuseSource): void {
   // O vídeo saiu da biblioteca: o texto ainda serve, se não houver outro em andamento.
   if (countedVideos(draft).length === 0 && draft.spareText.baseText.trim() === '') {
     store.setBaseText(SPARE_TEXT, publication.baseText);
-    notify.info(
-      'O vídeo desta publicação não está mais disponível',
-      'O texto-base foi trazido; envie o vídeo de novo.',
-    );
+    notify.info(goneTitle, 'O texto-base foi trazido; envie o vídeo de novo.');
   } else {
-    notify.info(
-      'O vídeo desta publicação não está mais disponível',
-      'O rascunho que você já tinha continua como estava.',
-    );
+    notify.info(goneTitle, 'O rascunho que você já tinha continua como estava.');
   }
 }
 
@@ -161,6 +159,13 @@ export default function PublishPage() {
   const scheduleLabel =
     instant && instant.getTime() > now ? `${formatLongDate(instant)} às ${formatTime(instant)}` : null;
   const hasTiktok = destinations.includes('TIKTOK_VIDEO');
+  const forecast = staggerForecast(targets, draft.staggerMinutes);
+  const aiEnabled = config.data?.aiEnabled ?? null;
+
+  // Sem IA no servidor a variação por perfil não existe: a opção volta a desligada (o rascunho pode ser antigo).
+  useEffect(() => {
+    if (aiEnabled === false && draft.varyTextPerProfile) store.setPublishOptions({ varyTextPerProfile: false });
+  }, [aiEnabled, draft.varyTextPerProfile, store]);
 
   const problemsOf = (step: ServerProblem['step']) => problems.filter((problem) => problem.step === step);
   const dismiss = (step: ServerProblem['step']) =>
@@ -187,7 +192,11 @@ export default function PublishPage() {
       goTo(firstIssue);
       return;
     }
-    const request = buildRequest(current, targets);
+    // Sem IA neste servidor, a variação por perfil nunca é pedida.
+    const request = buildRequest(
+      aiEnabled === false ? { ...current, varyTextPerProfile: false } : current,
+      targets,
+    );
     const scheduled = current.mode === 'SCHEDULED';
     // A trava fica no rascunho: termina no sucesso (rascunho zerado) ou no erro, com esta tela aberta ou não.
     if (!store.beginPublish()) return;
@@ -213,6 +222,12 @@ export default function PublishPage() {
           goTo({ step: first.step, videoKey: first.videoKey, destination: first.destination });
       },
     );
+  };
+
+  /** A IA recusou a criação com variação por perfil: desliga a opção e publica com o texto de cada rede. */
+  const publishWithoutVariation = () => {
+    store.setPublishOptions({ varyTextPerProfile: false });
+    publish();
   };
 
   // ── Reutilizar (?reutilizar=<id>) ──────────────────────────────────────────
@@ -301,7 +316,7 @@ export default function PublishPage() {
             store={store}
             draft={draft}
             destinations={destinations}
-            aiEnabled={config.data?.aiEnabled ?? null}
+            aiEnabled={aiEnabled}
             activeDestination={activeDestination}
             onActiveDestinationChange={setActiveDestination}
             problems={problemsOf('text')}
@@ -328,8 +343,11 @@ export default function PublishPage() {
               store={store}
               draft={draft}
               now={now}
+              targets={targets}
+              aiEnabled={aiEnabled}
               problems={problemsOf('when')}
               onDismissProblems={() => dismiss('when')}
+              onPublishWithoutVariation={publishWithoutVariation}
             />
           </div>
           <PublishBar
@@ -339,6 +357,8 @@ export default function PublishPage() {
             mode={draft.mode}
             scheduleLabel={scheduleLabel}
             tiktok={hasTiktok}
+            variation={draft.varyTextPerProfile && aiEnabled !== false}
+            staggerNote={forecast ? forecast.text : null}
             pending={draft.publishing}
             onPublish={publish}
             problems={problemsOf('general')}

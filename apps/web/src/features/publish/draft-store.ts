@@ -2,6 +2,7 @@ import {
   DESTINATIONS,
   instagramOptionsSchema,
   MAX_ITEMS_PER_REQUEST,
+  MAX_STAGGER_MINUTES,
   MEDIA_MIME_TYPES,
   youtubeOptionsSchema,
   type Destination,
@@ -91,6 +92,10 @@ export interface PublishDraft {
   /** Dia e hora de parede em Brasília ("2026-12-05", "17:30"). */
   scheduleDay: string;
   scheduleTime: string;
+  /** Texto diferente em cada perfil, reescrito pela IA (decisão P2; desligado por padrão). */
+  varyTextPerProfile: boolean;
+  /** Minutos entre perfis da mesma rede (decisão P2; 0 = todos ao mesmo tempo). */
+  staggerMinutes: number;
   /**
    * POST /publications deste rascunho a caminho. Fica aqui, e não na tela, para valer também quando a pessoa sai
    * da aba Publicar e volta antes da resposta: o mesmo lote nunca é criado duas vezes.
@@ -117,6 +122,8 @@ function emptyDraft(): PublishDraft {
     mode: 'NOW',
     scheduleDay: '',
     scheduleTime: '',
+    varyTextPerProfile: false,
+    staggerMinutes: 0,
     publishing: false,
   };
 }
@@ -532,6 +539,20 @@ export class PublishDraftStore {
   // ── Quando ─────────────────────────────────────────────────────────────────
   setSchedule(patch: Partial<Pick<PublishDraft, 'mode' | 'scheduleDay' | 'scheduleTime'>>): void {
     this.update((draft) => ({ ...draft, ...patch }));
+  }
+
+  /** Opções do envio (decisão P2). O intervalo fica sempre inteiro, entre 0 e o teto do contrato. */
+  setPublishOptions(patch: Partial<Pick<PublishDraft, 'varyTextPerProfile' | 'staggerMinutes'>>): void {
+    this.update((draft) => {
+      const staggerMinutes =
+        patch.staggerMinutes === undefined || !Number.isFinite(patch.staggerMinutes)
+          ? draft.staggerMinutes
+          : Math.min(MAX_STAGGER_MINUTES, Math.max(0, Math.round(patch.staggerMinutes)));
+      const varyTextPerProfile = patch.varyTextPerProfile ?? draft.varyTextPerProfile;
+      return staggerMinutes === draft.staggerMinutes && varyTextPerProfile === draft.varyTextPerProfile
+        ? draft
+        : { ...draft, varyTextPerProfile, staggerMinutes };
+    });
   }
 
   // ── Publicar ───────────────────────────────────────────────────────────────

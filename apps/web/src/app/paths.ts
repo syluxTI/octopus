@@ -6,12 +6,28 @@ export const PATHS = {
   publish: '/publicar',
   connections: '/conexoes',
   library: '/biblioteca',
+  comments: '/comentarios',
   settings: '/configuracoes',
   settingsUsers: '/configuracoes/usuarios',
   settingsWorkspaces: '/configuracoes/areas',
   settingsIntegrations: '/configuracoes/integracoes',
   designSystem: '/design-system',
+  // Páginas públicas exigidas pelas plataformas (Meta, TikTok e Google): abrem sem sessão.
+  privacy: '/privacidade',
+  terms: '/termos',
+  dataDeletion: '/exclusao-de-dados',
 } as const;
+
+/** Caminhos que nunca pedem sessão nem levam ao login. */
+export const PUBLIC_PATHS: readonly string[] = [PATHS.privacy, PATHS.terms, PATHS.dataDeletion];
+export function isPublicPath(pathname: string): boolean {
+  const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return PUBLIC_PATHS.includes(clean);
+}
+
+/** Âncora do cartão de preferências de comentários em Configurações ("/configuracoes#comentarios"). */
+export const COMMENT_SETTINGS_ANCHOR = 'comentarios';
+export const COMMENT_SETTINGS_PATH = `${PATHS.settings}#${COMMENT_SETTINGS_ANCHOR}`;
 
 /** Acompanhamento de um lote recém-enviado (RF-14): "/publicar/lote/<batchId>". */
 export const PUBLISH_BATCH_ROUTE = 'publicar/lote/:batchId';

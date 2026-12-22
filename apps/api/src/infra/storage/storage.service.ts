@@ -1,11 +1,12 @@
 import path from 'node:path';
 import type { Readable } from 'node:stream';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { AppConfig } from '../../config/app-config.js';
 import type { Env } from '../../config/env.js';
 import { LocalStorageDriver } from './local-storage.driver.js';
 import { createS3Client, S3StorageDriver } from './s3-storage.driver.js';
 import type {
+  BrowserUploadAccess,
   ByteRange,
   ObjectHead,
   ObjectStream,
@@ -24,6 +25,15 @@ export function resolveLocalStorageDir(dir: string): string {
   return path.isAbsolute(dir) ? path.normalize(dir) : path.resolve(REPO_ROOT, dir);
 }
 
+/** Origens de onde o navegador envia os vídeos: o endereço do sistema e, fora de produção, as de CORS_ORIGINS. */
+export function browserOrigins(config: AppConfig): string[] {
+  const extra =
+    !config.isProduction && config.env.CORS_ORIGINS
+      ? config.env.CORS_ORIGINS.split(',').map((origin) => origin.trim())
+      : [];
+  return [...new Set([config.appOrigin, ...extra.filter((origin) => origin.length > 0)])];
+}
+
 export function createStorageDriver(env: Env): StorageDriver {
   if (env.STORAGE_DRIVER === 's3') {
     if (!env.S3_BUCKET) throw new Error('STORAGE_DRIVER=s3 exige S3_BUCKET');
@@ -40,14 +50,59 @@ export function createStorageDriver(env: Env): StorageDriver {
  * "-"); nunca use o nome de arquivo enviado pelo usuário como chave.
  */
 @Injectable()
-export class StorageService implements StorageDriver {
+export class StorageService implements StorageDriver, OnModuleInit {
   /** Driver em uso. */
   readonly driverName: Env['STORAGE_DRIVER'];
   private readonly driver: StorageDriver;
+  private readonly logger = new Logger(StorageService.name);
+  private browserUploadSetup: Promise<BrowserUploadAccess | null> = Promise.resolve(null);
 
-  constructor(config: AppConfig) {
+  constructor(private readonly config: AppConfig) {
     this.driverName = config.env.STORAGE_DRIVER;
     this.driver = createStorageDriver(config.env);
+  }
+
+  /**
+   * Com S3, o navegador envia as partes do vídeo direto para o bucket: na subida da API a regra de CORS é
+   * conferida/gravada em segundo plano (não atrasa nem impede a subida). Se o provedor recusar e o navegador não
+   * passar na pré-verificação, fica um aviso no log com a regra a criar à mão.
+   */
+  onModuleInit(): void {
+    if (!this.config.runsHttp || !this.driver.ensureBrowserUploadAccess) return;
+    this.browserUploadSetup = this.prepareBrowserUpload(browserOrigins(this.config));
+  }
+
+  /** Resultado da preparação do envio direto feita na subida (null: driver local ou processo sem HTTP). */
+  get browserUploadAccess(): Promise<BrowserUploadAccess | null> {
+    return this.browserUploadSetup;
+  }
+
+  /** Confere/grava o CORS do bucket para estas origens e registra o resultado no log. Nunca lança. */
+  async prepareBrowserUpload(origins: string[]): Promise<BrowserUploadAccess | null> {
+    if (!this.driver.ensureBrowserUploadAccess) return null;
+    const result = await this.driver.ensureBrowserUploadAccess(origins);
+    const list = origins.join(', ');
+    switch (result.status) {
+      case 'updated':
+        this.logger.log(`CORS do bucket gravado para o envio direto dos vídeos (origens: ${list})`);
+        break;
+      case 'verified':
+        this.logger.log(
+          `CORS do bucket não pôde ser gravado pela API (${result.reason ?? 'sem detalhe'}), mas o envio direto ` +
+            `já é aceito para ${list}`,
+        );
+        break;
+      case 'failed':
+        this.logger.warn(
+          `O bucket NÃO aceita o envio direto dos vídeos pelo navegador e a API não conseguiu gravar o CORS ` +
+            `(${result.reason ?? 'sem detalhe'}). Crie esta regra de CORS no bucket, no painel do provedor: ` +
+            JSON.stringify([result.rule]),
+        );
+        break;
+      default:
+        break;
+    }
+    return result;
   }
 
   putObject(key: string, body: Buffer | Readable, options: PutObjectOptions): Promise<void> {

@@ -4,9 +4,16 @@ import { asRecord, readNumber } from '../http/json.js';
 import type { ProviderHttpClient } from '../http/provider-http.js';
 import { type Clock, systemClock } from '../oauth/oauth-common.js';
 import type { MetricsAdapter, PostMetrics, ProfileCredentials } from '../provider.types.js';
+import { fetchFacebookPermalink } from '../publish/facebook-permalink.js';
 import { classifyMetaPostError, readInsightValues } from './meta-metrics-common.js';
 import { maskPostMetrics } from './metrics-catalog.js';
-import { assertDestinationOf, MAX_COUNT, type PostMetricsInput, toCount } from './metrics-common.js';
+import {
+  assertDestinationOf,
+  MAX_COUNT,
+  type PostMetricsInput,
+  type PostPermalinkResolver,
+  toCount,
+} from './metrics-common.js';
 
 /**
  * MÉTRICAS DO FACEBOOK (Reels de Página) — docs/integracoes.md §2.6 e §8.2. Token: o da Página.
@@ -20,6 +27,16 @@ import { assertDestinationOf, MAX_COUNT, type PostMetricsInput, toCount } from '
  *          comentários       `post_video_social_actions`
  *          compartilhamentos `post_video_social_actions`
  *          salvamentos       a rede não fornece (sempre null — ver metrics-catalog.ts)
+ * VÍDEO COMUM DA PÁGINA (decisão P8: vídeo acima de 90 s; docs/integracoes.md §8.10) — a mesma rota, com as
+ *        métricas da seção de vídeos da referência (as de Reels não valem para ele):
+ *            ?metric=total_video_views,total_video_reactions_by_type_total,total_video_stories_by_action_type
+ *          visualizações     `total_video_views` (3 s ou mais, sem repetições)
+ *          curtidas          `total_video_reactions_by_type_total` (soma das reações por tipo)
+ *          comentários e compartilhamentos    `total_video_stories_by_action_type` (chaves "comment" e "share")
+ *        QUAL CONJUNTO PEDIR: o `format` informado pela coleta (`platformState.format`). Sem ele, pede o de Reels
+ *        e, se a rede não devolver nenhuma reprodução, tenta o de vídeo comum.
+ * LINK   `fetchPostPermalink`: `GET /<VIDEO_ID>?fields=permalink_url`, com o endereço canônico de reserva
+ *        (../publish/facebook-permalink.ts). A coleta usa para preencher entregas publicadas sem link.
  * PERFIL GET https://graph.facebook.com/<versão>/<PAGE_ID>?fields=followers_count,fan_count → seguidores da
  *        Página (nas Páginas da nova experiência `fan_count` devolve o mesmo que `followers_count`).
  *
@@ -36,6 +53,9 @@ const DESTINATION = 'FACEBOOK_REELS' as const;
 const DEFAULT_GRAPH_BASE_URL = 'https://graph.facebook.com';
 export const FACEBOOK_POST_METRICS =
   'fb_reels_total_plays,blue_reels_play_count,post_video_likes_by_reaction_type,post_video_social_actions';
+/** Vídeo comum de Página (não Reel). */
+export const FACEBOOK_VIDEO_METRICS =
+  'total_video_views,total_video_reactions_by_type_total,total_video_stories_by_action_type';
 
 export interface FacebookMetricsOptions {
   graphVersion: string;
@@ -65,7 +85,7 @@ function pickCount(value: unknown, pattern: RegExp): number | null {
   return Math.min(total, MAX_COUNT);
 }
 
-export class FacebookMetricsAdapter implements MetricsAdapter {
+export class FacebookMetricsAdapter implements MetricsAdapter, PostPermalinkResolver {
   readonly network = NETWORK;
 
   private readonly http: ProviderHttpClient;
@@ -80,11 +100,39 @@ export class FacebookMetricsAdapter implements MetricsAdapter {
 
   async fetchPostMetrics(input: PostMetricsInput): Promise<PostMetrics> {
     assertDestinationOf(NETWORK, input.destination);
+    if (input.format === 'video') return this.videoMetrics(input);
+    const reel = await this.reelMetrics(input);
+    // Formato desconhecido e nenhuma reprodução de Reel: pode ser um vídeo comum (melhor esforço).
+    if (input.format == null && reel.views === null) {
+      try {
+        const video = await this.videoMetrics(input);
+        if (video.views !== null) return video;
+      } catch {
+        // Vale a leitura de Reel.
+      }
+    }
+    return reel;
+  }
+
+  /** Link público do post; nunca vazio (endereço canônico quando a rede não devolve). */
+  fetchPostPermalink(input: PostMetricsInput): Promise<string | null> {
+    assertDestinationOf(NETWORK, input.destination);
+    return fetchFacebookPermalink({
+      http: this.http,
+      base: this.base,
+      accessToken: input.credentials.accessToken,
+      pageId: input.credentials.profileExternalId,
+      videoId: input.externalId,
+      format: input.format === 'video' ? 'video' : 'reel',
+    });
+  }
+
+  private async insights(input: PostMetricsInput, metric: string): Promise<Map<string, unknown>> {
     const { accessToken } = input.credentials;
     const response = await this.http.request({
       network: NETWORK,
       url: `${this.base}/${encodeURIComponent(input.externalId)}/video_insights`,
-      query: { metric: FACEBOOK_POST_METRICS, access_token: accessToken },
+      query: { metric, access_token: accessToken },
     });
     if (isMetaError(response)) {
       throw await classifyMetaPostError(
@@ -101,8 +149,11 @@ export class FacebookMetricsAdapter implements MetricsAdapter {
     }
     const body = asRecord(response.body);
     if (!body) throw unexpectedResponseError(NETWORK, response.status);
+    return readInsightValues(body);
+  }
 
-    const values = readInsightValues(body);
+  private async reelMetrics(input: PostMetricsInput): Promise<PostMetrics> {
+    const values = await this.insights(input, FACEBOOK_POST_METRICS);
     const actions = values.get('post_video_social_actions');
     return maskPostMetrics(DESTINATION, {
       views: toCount(values.get('fb_reels_total_plays')) ?? toCount(values.get('blue_reels_play_count')),
@@ -111,6 +162,20 @@ export class FacebookMetricsAdapter implements MetricsAdapter {
         : null,
       comments: pickCount(actions, /comment/i),
       shares: pickCount(actions, /share/i),
+      saves: null,
+    });
+  }
+
+  private async videoMetrics(input: PostMetricsInput): Promise<PostMetrics> {
+    const values = await this.insights(input, FACEBOOK_VIDEO_METRICS);
+    const stories = values.get('total_video_stories_by_action_type');
+    return maskPostMetrics(DESTINATION, {
+      views: toCount(values.get('total_video_views')),
+      likes: values.has('total_video_reactions_by_type_total')
+        ? sumCounts(values.get('total_video_reactions_by_type_total'))
+        : null,
+      comments: pickCount(stories, /comment/i),
+      shares: pickCount(stories, /share/i),
       saves: null,
     });
   }

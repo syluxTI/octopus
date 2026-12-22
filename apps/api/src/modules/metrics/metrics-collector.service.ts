@@ -6,29 +6,25 @@ import { QUEUES } from '../../infra/amqp/topology.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { CacheService } from '../../infra/redis/cache.service.js';
 import { POST_METRIC_KEYS, type PostMetricKey } from '../../providers/metrics/metrics-catalog.js';
-import { isPostNotFound, type PostMetricsInput } from '../../providers/metrics/metrics-common.js';
 import {
-  type DraftCheck,
+  asPermalinkResolver,
+  isPostNotFound,
+  type PostMetricsInput,
+} from '../../providers/metrics/metrics-common.js';
+import {
   MetricsAdapters,
   type PostMetrics,
   type ProfileCredentials,
   ProviderError,
   PublishAdapters,
 } from '../../providers/provider.types.js';
+import { asDraftTracker, type DraftInspection, type DraftTracker } from '../../providers/publish/draft-tracking.js';
+import { facebookFormatOf } from '../../providers/publish/facebook-permalink.js';
 import { ConsumerRegistry } from '../../worker/consumer-registry.js';
-import { AuditService } from '../audit/audit.service.js';
 import { ProfileCredentialsService } from '../connections/profile-credentials.service.js';
-import { FIRST_METRICS_DELAY_SECONDS } from '../publications/publication-state.js';
 import { PublicationStateService } from '../publications/publication-state.service.js';
-import { AUDIT_TARGET_PUBLISHED } from '../publishing/publish-worker.service.js';
-import {
-  addSeconds,
-  clampSeconds,
-  describeError,
-  retryDelaySeconds,
-  safeErrorCode,
-  safeErrorMessage,
-} from '../publishing/publishing.utils.js';
+import { addSeconds, clampSeconds, describeError, retryDelaySeconds } from '../publishing/publishing.utils.js';
+import { DraftPromotionService } from './draft-promotion.service.js';
 import { MetricsNotifierService } from './metrics-notifier.service.js';
 import { failureCountKey, profileHoldKey } from './metrics.keys.js';
 import { MetricsTuning } from './metrics.tuning.js';
@@ -76,6 +72,8 @@ const targetSelect = {
   network: true,
   status: true,
   externalId: true,
+  permalink: true,
+  platformState: true,
   publishedAt: true,
   finishedAt: true,
   metricsAt: true,
@@ -143,10 +141,19 @@ function isConnected(profile: Prisma.ProfileGetPayload<{ select: typeof connecti
  *   demais           nova tentativa em `errorRetrySeconds`, com o motivo no log
  * Perfil desconectado ou conexão expirada: pula sem erro e sem chamar a rede.
  *
- * RASCUNHO DO TIKTOK (DRAFT_SENT, decisão D15) — a "coleta" é o ACOMPANHAMENTO: `checkDraft` do adaptador de
- *   publicação (POST /v2/post/publish/status/fetch/), na cadência `draftCadence` contada do envio (`finishedAt`):
- *     virou post público     DRAFT_SENT → PUBLISHED (condicional): publishedAt = agora, externalId = id público,
- *                            link, nextMetricsAt = agora + FIRST_METRICS_DELAY_SECONDS; auditado e avisado à tela;
+ * LINK DO FACEBOOK (decisão de 22/12/2026) — entrega publicada do Facebook que ficou sem link (publicada antes de
+ *   o adaptador passar a buscá-lo, ou gravada sem ele) ganha o link nesta coleta: `fetchPostPermalink` do adaptador
+ *   de métricas (a API e, na falta, o endereço canônico). Melhor esforço; não interfere nos números.
+ *
+ * RASCUNHO DO TIKTOK (DRAFT_SENT, decisão D15) — a "coleta" é o ACOMPANHAMENTO, na cadência `draftCadence`
+ *   contada do envio (`finishedAt`). O post é identificado por três caminhos (docs/integracoes.md §8.11), sempre
+ *   pela mesma transição condicional de `DraftPromotionService` (nunca duplica):
+ *     a) consulta de situação   `inspectDraft` do adaptador de publicação (POST /v2/post/publish/status/fetch/);
+ *     b) webhook                modules/webhooks promove direto, ou adianta este acompanhamento;
+ *     c) lista de vídeos        só quando a consulta diz "concluído" sem dar o id: `listRecentPosts` +
+ *                               `matchFromVideoList` (casamento conservador; na dúvida, segue rascunho).
+ *     virou post público     DRAFT_SENT → PUBLISHED (condicional): publishedAt, externalId = id público, link,
+ *                            nextMetricsAt = agora + FIRST_METRICS_DELAY_SECONDS; auditado e avisado à tela;
  *     ainda rascunho         próximo horário; passou de METRICS_COLLECT_DAYS: para e fica DRAFT_SENT;
  *     FAILED na rede         DECISÃO: continua DRAFT_SENT (o POLVO entregou o rascunho; não é erro de envio), com o
  *                            motivo em errorCode/errorMessage (sem errorKind), e o acompanhamento para;
@@ -172,8 +179,8 @@ export class MetricsCollectorService implements OnModuleInit {
     private readonly notifier: MetricsNotifierService,
     private readonly tuning: MetricsTuning,
     private readonly publishAdapters: PublishAdapters,
+    private readonly drafts: DraftPromotionService,
     private readonly publicationState: PublicationStateService,
-    private readonly audit: AuditService,
   ) {}
 
   onModuleInit(): void {
@@ -234,13 +241,17 @@ export class MetricsCollectorService implements OnModuleInit {
     let metrics: PostMetrics;
     try {
       const adapter = this.adapters.get(target.network);
-      metrics = await this.withCredentials(target.profileId, (credentials) => {
+      // Facebook: o mesmo destino publica Reel ou vídeo comum; o formato fica no estado gravado pelo adaptador.
+      const format = target.network === 'FACEBOOK' ? facebookFormatOf(target.platformState) : undefined;
+      metrics = await this.withCredentials(target.profileId, async (credentials) => {
         const input: PostMetricsInput = {
           destination: target.destination,
           credentials,
           externalId,
           publishedAt,
+          ...(format ? { format } : {}),
         };
+        await this.fillPermalink(target, adapter, input);
         return adapter.fetchPostMetrics(input);
       });
     } catch (error) {
@@ -324,6 +335,40 @@ export class MetricsCollectorService implements OnModuleInit {
     });
   }
 
+  /**
+   * Entrega publicada do Facebook sem link: busca e grava (a API ou o endereço canônico). Melhor esforço — nunca
+   * lança e nunca troca um link já gravado.
+   */
+  private async fillPermalink(
+    target: TargetRow,
+    adapter: ReturnType<MetricsAdapters['get']>,
+    input: PostMetricsInput,
+  ): Promise<void> {
+    if (target.permalink || target.network !== 'FACEBOOK') return;
+    const resolver = asPermalinkResolver(adapter);
+    if (!resolver) return;
+    try {
+      const permalink = await resolver.fetchPostPermalink(input);
+      if (!permalink) return;
+      const { count } = await this.prisma.publicationTarget.updateMany({
+        where: { id: target.id, workspaceId: target.workspaceId, status: 'PUBLISHED', permalink: null },
+        data: { permalink: permalink.slice(0, 2_000) },
+      });
+      if (count === 0) return;
+      target.permalink = permalink;
+      await this.publicationState.notifyTarget({
+        id: target.id,
+        workspaceId: target.workspaceId,
+        publicationId: target.publicationId,
+        profileId: target.profileId,
+        destination: target.destination,
+        status: 'PUBLISHED',
+      });
+    } catch (error) {
+      this.logger.debug(`Entrega ${target.id}: link do post não obtido (${describeError(error)}).`);
+    }
+  }
+
   /** Grava só o próximo horário da coleta (ou null = não coletar mais). A situação da entrega não muda aqui. */
   private async schedule(target: TargetRow, next: Date | null): Promise<void> {
     await this.prisma.publicationTarget.updateMany({
@@ -348,17 +393,24 @@ export class MetricsCollectorService implements OnModuleInit {
       return 'skipped';
     }
 
-    let check: DraftCheck;
+    let inspection: DraftInspection;
+    let credentialsUsed: ProfileCredentials | null = null;
+    let tracker: DraftTracker | null;
     try {
       const adapter = this.publishAdapters.get(target.destination);
-      if (!adapter.checkDraft) {
+      tracker = asDraftTracker(adapter);
+      const checkDraft = adapter.checkDraft?.bind(adapter);
+      if (!tracker && !checkDraft) {
         await this.schedule(target, null);
         return 'stopped';
       }
-      const checkDraft = adapter.checkDraft.bind(adapter);
-      check = await this.withCredentials(target.profileId, (credentials) =>
-        checkDraft({ credentials, externalId }),
-      );
+      const inspector = tracker;
+      inspection = await this.withCredentials(target.profileId, async (credentials) => {
+        credentialsUsed = credentials;
+        if (inspector) return inspector.inspectDraft({ credentials, externalId });
+        const check = await checkDraft!({ credentials, externalId });
+        return check.status === 'draft' ? { status: 'draft' as const, completed: false } : check;
+      });
     } catch (error) {
       const cause = error instanceof CredentialsUnavailable ? error.reason : error;
       if (cause instanceof ProviderError && cause.kind === 'PERMISSION' && cause === error) {
@@ -384,121 +436,48 @@ export class MetricsCollectorService implements OnModuleInit {
     }
 
     await this.cache.del(failureCountKey('target', target.id));
-    if (check.status === 'draft') {
-      await this.schedule(target, regular);
-      return 'draft';
-    }
-    if (check.status === 'failed') {
-      await this.draftFailed(target, check, now);
+    if (inspection.status === 'failed') {
+      await this.drafts.markFailed(target, inspection, now);
       return 'stopped';
     }
-    return (await this.promoteDraft(target, check, now)) ? 'promoted' : 'ignored';
-  }
-
-  /** O rascunho virou post público: DRAFT_SENT → PUBLISHED (condicional), auditado e avisado. */
-  private async promoteDraft(
-    target: TargetRow,
-    check: Extract<DraftCheck, { status: 'published' }>,
-    now: Date,
-  ): Promise<boolean> {
-    const externalId = check.externalId.slice(0, 255);
-    const permalink =
-      typeof check.permalink === 'string' && check.permalink.length > 0
-        ? check.permalink.slice(0, 2_000)
-        : null;
-    const changed = await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.publicationTarget.updateMany({
-        where: { id: target.id, workspaceId: target.workspaceId, status: 'DRAFT_SENT' },
-        data: {
-          status: 'PUBLISHED',
-          publishedAt: now,
-          externalId,
-          permalink,
-          nextMetricsAt: addSeconds(now, FIRST_METRICS_DELAY_SECONDS),
-          errorKind: null,
-          errorCode: null,
-          errorMessage: null,
-        },
-      });
-      if (count === 0) return false;
-      await this.audit.record(
-        {
-          action: AUDIT_TARGET_PUBLISHED,
-          userId: null,
-          workspaceId: target.workspaceId,
-          entity: 'publication_target',
-          entityId: target.id,
-          meta: {
-            publicationId: target.publicationId,
-            profileId: target.profileId,
-            destination: target.destination,
-            network: target.network,
-            fromDraft: true,
-            draftId: target.externalId,
-            externalId,
-            permalink,
-          },
-        },
-        tx,
-      );
-      return true;
-    });
-    if (!changed) return false;
-    await this.afterDraftChange(target, 'PUBLISHED', now);
-    return true;
-  }
-
-  /**
-   * O TikTok informou FAILED depois de o rascunho ser entregue. DECISÃO: a entrega continua DRAFT_SENT — o POLVO
-   * entregou, e o que falhou foi a conclusão no aplicativo — com o motivo gravado (sem `errorKind`, que marcaria
-   * erro de envio) e o acompanhamento encerrado.
-   */
-  private async draftFailed(
-    target: TargetRow,
-    check: Extract<DraftCheck, { status: 'failed' }>,
-    now: Date,
-  ): Promise<void> {
-    const reason = safeErrorMessage(check.message, [], 'motivo não informado');
-    const { count } = await this.prisma.publicationTarget.updateMany({
-      where: { id: target.id, workspaceId: target.workspaceId, status: 'DRAFT_SENT' },
-      data: {
-        nextMetricsAt: null,
-        errorCode: safeErrorCode(check.code),
-        errorMessage: safeErrorMessage(
-          `O TikTok informou que o rascunho não foi publicado: ${reason.replace(/\.$/, '')}.`,
-        ),
-      },
-    });
-    if (count === 0) return;
-    this.logger.log(`Entrega ${target.id}: o TikTok informou falha no rascunho (${check.code}).`);
-    await this.afterDraftChange(target, 'DRAFT_SENT', now);
-  }
-
-  /** Avisa a tela, recalcula a publicação e derruba o cache do Dashboard. Nunca lança. */
-  private async afterDraftChange(
-    target: TargetRow,
-    status: 'PUBLISHED' | 'DRAFT_SENT',
-    now: Date,
-  ): Promise<void> {
-    await this.publicationState.notifyTarget(
-      {
-        id: target.id,
-        workspaceId: target.workspaceId,
-        publicationId: target.publicationId,
-        profileId: target.profileId,
-        destination: target.destination,
-        status,
-      },
-      now,
-    );
-    try {
-      await this.publicationState.recompute(target.publicationId);
-    } catch (error) {
-      this.logger.error(
-        `Publicação ${target.publicationId}: situação geral não recalculada: ${describeError(error)}`,
-      );
+    if (inspection.status === 'published') {
+      // Caminho (a): a consulta de situação trouxe o id público.
+      return (await this.drafts.promote(target, inspection, now, 'status')) ? 'promoted' : 'ignored';
     }
-    this.notifier.notify(target.workspaceId);
+    // Caminho (c): a pessoa concluiu o post, mas a rede não deu o id — procura na lista de vídeos da conta.
+    if (inspection.completed && tracker && credentialsUsed) {
+      const post = await this.findInVideoList(target, tracker, credentialsUsed, externalId, sentAt);
+      if (post) {
+        const promoted = await this.drafts.promote(
+          target,
+          { externalId: post.id, permalink: post.permalink, publishedAt: post.createdAt },
+          now,
+          'video_list',
+        );
+        return promoted ? 'promoted' : 'ignored';
+      }
+    }
+    await this.schedule(target, regular);
+    return 'draft';
+  }
+
+  /** Reserva pela lista de vídeos: melhor esforço — qualquer erro aqui só adia a identificação. */
+  private async findInVideoList(
+    target: TargetRow,
+    tracker: DraftTracker,
+    credentials: ProfileCredentials,
+    draftExternalId: string,
+    sentAt: Date,
+  ): Promise<Awaited<ReturnType<DraftPromotionService['matchFromVideoList']>>> {
+    try {
+      const posts = await tracker.listRecentPosts({ credentials, draftExternalId });
+      return await this.drafts.matchFromVideoList(target, sentAt, posts);
+    } catch (error) {
+      this.logger.warn(
+        `Entrega ${target.id}: a lista de vídeos da conta não pôde ser consultada (${describeError(error)}).`,
+      );
+      return null;
+    }
   }
 
   // ── Perfil ────────────────────────────────────────────────────────────────

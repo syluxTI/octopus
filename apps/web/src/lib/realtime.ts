@@ -25,6 +25,7 @@ export const REALTIME_EVENT_TYPES = [
   'connection.updated',
   'media.updated',
   'metrics.updated',
+  'comment.updated',
 ] as const satisfies readonly RealtimeEventType[];
 
 export type RealtimeStatus = 'idle' | 'connecting' | 'open' | 'reconnecting';

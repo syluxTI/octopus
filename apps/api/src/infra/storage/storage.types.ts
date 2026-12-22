@@ -63,6 +63,30 @@ export interface StoredPart extends UploadedPart {
   size: number;
 }
 
+/** Regra de CORS que o bucket precisa ter para o navegador enviar as partes direto (formato do S3). */
+export interface BrowserUploadCorsRule {
+  AllowedOrigins: string[];
+  AllowedMethods: string[];
+  AllowedHeaders: string[];
+  ExposeHeaders: string[];
+  MaxAgeSeconds: number;
+}
+
+/**
+ * Resultado de preparar o bucket para o envio direto pelo navegador:
+ *  - `unchanged`: o bucket já tinha uma regra que atende;
+ *  - `updated`: a regra foi gravada agora (PutBucketCors);
+ *  - `verified`: o provedor não deixou ler/gravar a configuração, mas a pré-verificação (OPTIONS) do navegador
+ *    passou para todas as origens (regra criada à mão, ou CORS global do servidor, como no MinIO);
+ *  - `failed`: não foi possível gravar e a pré-verificação NÃO passa — a regra (`rule`) precisa ser criada à mão.
+ */
+export interface BrowserUploadAccess {
+  status: 'unchanged' | 'updated' | 'verified' | 'failed';
+  rule: BrowserUploadCorsRule;
+  /** Motivo da recusa do provedor (só em `verified` e `failed`). */
+  reason?: string;
+}
+
 /** Contrato dos drivers de armazenamento (pasta local e S3). `StorageService` expõe exatamente isto. */
 export interface StorageDriver {
   putObject(key: string, body: Buffer | Readable, options: PutObjectOptions): Promise<void>;
@@ -106,6 +130,11 @@ export interface StorageDriver {
   completeMultipartUpload(key: string, uploadId: string, parts: UploadedPart[]): Promise<{ size: number }>;
   /** Descarta as partes já enviadas. Idempotente. */
   abortMultipartUpload(key: string, uploadId: string): Promise<void>;
+  /**
+   * Só nos drivers com envio direto (S3): garante que o bucket aceita o PUT do navegador vindo de `origins`
+   * (CORS com PUT e `ETag` exposto). Nunca lança: o resultado diz o que aconteceu.
+   */
+  ensureBrowserUploadAccess?(origins: string[]): Promise<BrowserUploadAccess>;
 }
 
 const KEY_SEGMENT = /^[A-Za-z0-9._-]+$/;

@@ -43,7 +43,11 @@ import {
  *   YOUTUBE_SHORTS  recusa (CONTENT) vídeo mais largo que alto ou com mais de 3 minutos: ele seria publicado como
  *                   vídeo comum, que não é o que o usuário pediu.
  *   YOUTUBE_VIDEO   envia sempre; se o arquivo tiver formato de Short, o YouTube o mostra como Short (a tela avisa
- *                   antes, e a decisão D4 evita os dois envios para o mesmo canal).
+ *                   antes).
+ * DOIS ENVIOS POR CANAL (decisão P1, 22/12/2026, que substitui a D4): o mesmo canal pode receber o mesmo vídeo nos
+ * DOIS destinos — uma entrega YOUTUBE_VIDEO e outra YOUTUBE_SHORTS, cada uma com o próprio estado e a própria
+ * sessão de envio. O adaptador não deduplica por canal nem por vídeo: a única garantia é por ENTREGA (o estado
+ * gravado impede que a mesma entrega crie dois vídeos).
  * `#Shorts` no texto não é acrescentado: a doc não confirma efeito (§6, ponto 16).
  *
  * PASSOS (campo `step` do estado)

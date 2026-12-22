@@ -386,7 +386,7 @@ describe('StorageService', () => {
     const repoRoot = path.resolve(import.meta.dirname, '../../../../..');
     expect(existsSync(path.join(repoRoot, 'package-lock.json'))).toBe(true);
     expect(resolveLocalStorageDir('.storage')).toBe(path.join(repoRoot, '.storage'));
-    expect(resolveLocalStorageDir('/var/dados/polvo')).toBe('/var/dados/polvo');
+    expect(resolveLocalStorageDir('/var/dados/polvo')).toBe(path.normalize('/var/dados/polvo')); // no Windows, com "\\"
   });
 
   it('STORAGE_DRIVER=local: usa a pasta configurada e expõe a interface completa do driver', async () => {

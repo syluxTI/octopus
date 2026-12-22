@@ -13,6 +13,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RealtimeBus } from '../../infra/realtime/realtime-bus.js';
 import { AuditService } from '../audit/audit.service.js';
+import { TextVariationService, type VariationRequest } from '../texts/text-variation.service.js';
 import {
   assertFutureSchedule,
   assertTextWithinLimits,
@@ -53,6 +54,15 @@ type RetryCandidate = Prisma.PublicationTargetGetPayload<{ select: typeof retryC
 interface TextChange {
   destination: Destination;
   data: Prisma.PublicationTextUpdateManyMutationInput;
+  /** Texto final gravado (para refazer as versões por perfil). */
+  text: { title: string | null; body: string };
+}
+
+/** Novo texto próprio de uma entrega (variação por perfil); nulos = vale o texto do destino. */
+interface TargetTextChange {
+  id: string;
+  textTitle: string | null;
+  textBody: string | null;
 }
 
 /**
@@ -76,11 +86,15 @@ export class PublicationActionsService {
     private readonly state: PublicationStateService,
     private readonly bus: RealtimeBus,
     private readonly reader: PublicationsQueryService,
+    private readonly variation: TextVariationService,
   ) {}
 
   /**
    * Só a AGENDADA em que nenhuma entrega saiu de SCHEDULED: novo horário (futuro) e/ou o texto de destinos que
    * ela já tem, revalidados como na criação. Sem `options` no texto, as opções do destino ficam como estão.
+   * Novo horário mantém o intervalo entre perfis (`dueAt` = horário + `staggerIndex` × `staggerMinutes`). Com a
+   * variação por perfil ligada, trocar o texto de um destino refaz as versões dos perfis daquele destino (IA sem
+   * chave ou fora do ar: nada é alterado).
    */
   async update(id: string, body: unknown, auth: AuthContext, request: Request): Promise<PublicationDetail> {
     const input = parseUpdateBody(body);
@@ -91,9 +105,15 @@ export class PublicationActionsService {
       select: {
         mode: true,
         scheduledAt: true,
+        baseText: true,
+        varyTextPerProfile: true,
+        staggerMinutes: true,
         texts: { select: { destination: true, options: true } },
         targets: {
+          // Ordem dos alvos na criação, dentro de cada rede.
+          orderBy: [{ staggerIndex: 'asc' }, { id: 'asc' }],
           select: {
+            id: true,
             profileId: true,
             destination: true,
             status: true,
@@ -146,10 +166,12 @@ export class PublicationActionsService {
           );
         }
       }
+      const title = titleFor(text.destination, text.title);
       changes.push({
         destination: text.destination,
+        text: { title, body: text.body },
         data: {
-          title: titleFor(text.destination, text.title),
+          title,
           body: text.body,
           options: options as Prisma.InputJsonObject,
           aiGenerated: text.aiGenerated,
@@ -158,12 +180,45 @@ export class PublicationActionsService {
       });
     });
 
+    // Variação por perfil: as versões dos destinos alterados são refeitas ANTES da transação (a IA pode demorar
+    // ou falhar, e aí nada muda). O 1º perfil do destino fica com o texto do destino, como na criação.
+    const targetTexts: TargetTextChange[] = [];
+    if (current.varyTextPerProfile && changes.length > 0) {
+      const requests: VariationRequest[] = [];
+      const receivers: string[][] = [];
+      for (const change of changes) {
+        const [first, ...others] = current.targets.filter(
+          (target) => target.destination === change.destination,
+        );
+        if (first) targetTexts.push({ id: first.id, textTitle: null, textBody: null });
+        if (others.length === 0) continue;
+        requests.push({
+          destination: change.destination,
+          text: change.text,
+          baseText: current.baseText,
+          count: others.length,
+        });
+        receivers.push(others.map((target) => target.id));
+      }
+      const versions = await this.variation.vary(requests);
+      receivers.forEach((ids, index) => {
+        ids.forEach((targetId, position) => {
+          const version = versions[index]?.[position] ?? null;
+          targetTexts.push({
+            id: targetId,
+            textTitle: version?.title ?? null,
+            textBody: version?.body ?? null,
+          });
+        });
+      });
+    }
+
     await this.prisma.$transaction(async (tx) => {
       // Condicional: a alteração só vale se TODAS as entregas ativas ainda estão SCHEDULED e nunca foram para a
       // fila. O UPDATE trava as linhas; se o agendador já pegou alguma, as contas não fecham e nada muda.
       const stillScheduled = await tx.publicationTarget.updateMany({
         where: { publicationId: id, workspaceId, status: 'SCHEDULED', queuedAt: null },
-        data: scheduledAt ? { dueAt: scheduledAt } : { updatedAt: now },
+        data: { updatedAt: now },
       });
       const activeNow = await tx.publicationTarget.count({
         where: { publicationId: id, workspaceId, status: { not: 'SKIPPED' } },
@@ -171,11 +226,22 @@ export class PublicationActionsService {
       if (stillScheduled.count === 0 || stillScheduled.count !== activeNow) throw notEditable();
 
       if (scheduledAt) {
-        await tx.publicationTarget.updateMany({
-          where: { publicationId: id, workspaceId, status: 'SKIPPED' },
-          data: { dueAt: scheduledAt },
-        });
+        // Novo horário com o escalonamento mantido: cada entrega (as SKIPPED inclusive, para a tela) sai
+        // `staggerIndex` × `staggerMinutes` depois do horário da publicação. As linhas já estão travadas acima.
+        await tx.$executeRaw`
+          UPDATE publication_targets
+          SET "dueAt" = ${scheduledAt}::timestamptz
+                + make_interval(mins => "staggerIndex" * ${current.staggerMinutes}::int)
+          WHERE "publicationId" = ${id}::uuid
+            AND "workspaceId" = ${workspaceId}::uuid
+            AND status IN ('SCHEDULED', 'SKIPPED')`;
         await tx.publication.updateMany({ where: { id, workspaceId }, data: { scheduledAt } });
+      }
+      for (const target of targetTexts) {
+        await tx.publicationTarget.updateMany({
+          where: { id: target.id, publicationId: id, workspaceId },
+          data: { textTitle: target.textTitle, textBody: target.textBody },
+        });
       }
       for (const change of changes) {
         await tx.publicationText.updateMany({
@@ -192,6 +258,9 @@ export class PublicationActionsService {
           meta: {
             ...(scheduledAt ? { scheduledAt: { from: current.scheduledAt, to: scheduledAt } } : {}),
             ...(changes.length > 0 ? { textsChanged: changes.map((change) => change.destination) } : {}),
+            ...(targetTexts.length > 0
+              ? { variedTargets: targetTexts.filter((target) => target.textBody !== null).length }
+              : {}),
             targets: stillScheduled.count,
           },
           request,

@@ -1,5 +1,8 @@
 import type {
   AppConfigResponse,
+  CommentSettings,
+  CommentSummary,
+  LegalInfoResponse,
   MyAccount,
   Role,
   SessionResponse,
@@ -117,6 +120,34 @@ export function configFixture(overrides: Partial<AppConfigResponse> = {}): AppCo
     simulation: false,
     aiEnabled: true,
     mediaMaxBytes: 1024 * 1024 * 1024,
+    ...overrides,
+  };
+}
+
+/** GET /comments/summary — por padrão, nada pendente (o selo do menu não aparece). */
+export function commentSummaryFixture(overrides: Partial<CommentSummary> = {}): CommentSummary {
+  const byStatus = { NEW: 0, SUGGESTED: 0, SENDING: 0, REPLIED: 0, IGNORED: 0, BLOCKED: 0, FAILED: 0, ...overrides.byStatus };
+  return {
+    pending: byStatus.NEW + byStatus.SUGGESTED + byStatus.FAILED,
+    lastSyncAt: null,
+    profilesWithoutPermission: [],
+    ...overrides,
+    byStatus,
+  };
+}
+
+/** GET /comments/settings — por padrão, coleta e sugestão automática ligadas. */
+export function commentSettingsFixture(overrides: Partial<CommentSettings> = {}): CommentSettings {
+  return { enabled: true, autoSuggest: true, tone: '', blocklist: [], updatedAt: null, ...overrides };
+}
+
+/** GET /public/legal — dados das páginas públicas. */
+export function legalFixture(overrides: Partial<LegalInfoResponse> = {}): LegalInfoResponse {
+  return {
+    appName: 'POLVO',
+    companyName: 'Estúdio Exemplo',
+    contactEmail: 'privacidade@exemplo.com.br',
+    appUrl: 'https://polvo.exemplo.com.br',
     ...overrides,
   };
 }

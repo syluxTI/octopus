@@ -4,6 +4,10 @@ import type { UploadSession } from '@polvo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createS3Client } from '../src/infra/storage/s3-storage.driver.js';
 import { StorageService } from '../src/infra/storage/storage.service.js';
+import { StorageError } from '../src/infra/storage/storage.types.js';
+import { MediaAccess, MediaPurgedError } from '../src/modules/media/media-access.js';
+import { MediaStoragePurgeService } from '../src/modules/media/media-storage-purge.service.js';
+import { readUploadState } from '../src/modules/media/upload-state.js';
 import {
   createLoggedUser,
   createTestApp,
@@ -11,6 +15,7 @@ import {
   openUpload,
   padVideo,
   sampleVideo,
+  TEST_APP_URL,
   type TestApp,
 } from './helpers/index.js';
 import { until } from './infra/support.js';
@@ -56,6 +61,12 @@ describe.skipIf(!endpoint)('mídia com armazenamento S3 (serviço real em S3_TES
       STORAGE_DRIVER: 's3',
       PROCESS_ROLE: 'all',
       MEDIA_PART_BYTES: String(PART_BYTES),
+      MEDIA_UPLOAD_TTL_HOURS: '6',
+      // Limpeza por espaço (último teste): teto de 1 byte e sem prazo mínimo — qualquer vídeo parado é elegível.
+      // O job do agendador só roda na subida (banco vazio) e depois a cada 24 h: não interfere nos outros testes.
+      STORAGE_QUOTA_BYTES: '1',
+      STORAGE_PURGE_MIN_AGE_DAYS: '0',
+      STORAGE_PURGE_SCAN_MINUTES: '1440',
     });
     owner = await createLoggedUser(ctx, 'CLIENT');
     video = padVideo(await sampleVideo('vertical'), PART_BYTES + 100_000);
@@ -114,11 +125,84 @@ describe.skipIf(!endpoint)('mídia com armazenamento S3 (serviço real em S3_TES
     expect(await storage.headObject(asset.thumbnailKey as string)).toBeNull();
   });
 
+  it('como o navegador: pré-verificação e PUT de outra origem (CORS), conclusão sem ler ETag e leitura de volta', async () => {
+    // Na subida a API preparou o bucket para a origem do sistema (APP_URL).
+    const access = await ctx.app.get(StorageService).browserUploadAccess;
+    expect(access?.status, access?.reason).not.toBe('failed');
+    expect(access?.rule.AllowedOrigins).toEqual([TEST_APP_URL]);
+
+    const opened = await openUpload(owner.client, video).expect(201);
+    const session = opened.body as UploadSession;
+    for (const part of session.parts) {
+      const url = part.uploadUrl as string;
+      // (a) Validade do endereço = prazo do envio (6 h aqui) e tamanho exato assinado.
+      const query = new URL(url).searchParams;
+      expect(query.get('X-Amz-Expires')).toBe(String(6 * 3600));
+      expect(query.get('X-Amz-SignedHeaders')).toBe('content-length;host');
+
+      // (b) O navegador pergunta antes (OPTIONS) se pode fazer o PUT a partir da origem do POLVO.
+      const preflight = await fetch(url, {
+        method: 'OPTIONS',
+        headers: { Origin: TEST_APP_URL, 'Access-Control-Request-Method': 'PUT' },
+      });
+      expect(preflight.ok, `pré-verificação da parte ${part.partNumber}`).toBe(true);
+      expect(['*', TEST_APP_URL]).toContain(preflight.headers.get('access-control-allow-origin'));
+      expect(preflight.headers.get('access-control-allow-methods')).toMatch(/PUT/i);
+
+      // O PUT como o front faz (só o corpo), com o Origin que o navegador acrescenta.
+      const start = (part.partNumber - 1) * session.partSize;
+      const body = new Uint8Array(video.subarray(start, start + session.partSize));
+      const put = await fetch(url, { method: 'PUT', body, headers: { Origin: TEST_APP_URL } });
+      expect(put.status).toBe(200);
+      // Sem estes cabeçalhos o navegador trataria o envio como falho (e não leria o ETag).
+      expect(['*', TEST_APP_URL]).toContain(put.headers.get('access-control-allow-origin'));
+      expect(put.headers.get('access-control-expose-headers') ?? '').toMatch(/etag|\*/i);
+    }
+
+    // (c) A conclusão não recebe ETag algum: a API confere as partes no armazenamento.
+    const done = await owner.client.post(`/media/uploads/${session.id}/complete`).send({}).expect(200);
+    expect(done.body).toMatchObject({ status: 'READY', sizeBytes: video.length, purgedAt: null });
+
+    // Leitura de volta pelo endereço assinado, de outra origem.
+    const content = await owner.client.get(`/media/${session.id}/content`).redirects(0);
+    expect(content.status).toBe(302);
+    const file = await fetch(content.headers['location'] as string, { headers: { Origin: TEST_APP_URL } });
+    expect(file.status).toBe(200);
+    expect(Buffer.from(await file.arrayBuffer()).equals(video)).toBe(true);
+
+    // (f) Redes que BUSCAM o vídeo por endereço (Instagram): link público temporário, com HEAD e Range.
+    const media = await ctx.app.get(MediaAccess).forPublishing(session.id);
+    const publicUrl = (await media?.getPublicUrl(3600)) as string;
+    expect(new URL(publicUrl).searchParams.get('X-Amz-Expires')).toBe('3600');
+    const fetched = await fetch(publicUrl);
+    expect(fetched.status).toBe(200);
+    expect(Number(fetched.headers.get('content-length'))).toBe(video.length);
+    expect(fetched.headers.get('content-type')).toBe('video/mp4');
+    expect(Buffer.from(await fetched.arrayBuffer()).equals(video)).toBe(true);
+    const tail = await fetch(publicUrl, { headers: { Range: `bytes=${video.length - 10}-` } });
+    expect(tail.status).toBe(206);
+    expect(Buffer.from(await tail.arrayBuffer()).equals(video.subarray(video.length - 10))).toBe(true);
+    // O link é só de leitura: não serve para gravar por cima do vídeo.
+    const overwrite = await fetch(publicUrl, { method: 'PUT', body: new Uint8Array(10) });
+    expect(overwrite.status).toBe(403);
+
+    await owner.client.delete(`/media/${session.id}`).expect(204);
+  });
+
   it('cancelar aborta o envio em partes no bucket', async () => {
     const opened = await openUpload(owner.client, video).expect(201);
     const session = opened.body as UploadSession;
     await putDirect(session, 1);
+    const row = await ctx.prisma.mediaAsset.findUniqueOrThrow({ where: { id: session.id } });
+    const uploadId = readUploadState(row.uploadState)?.uploadId as string;
+    const storage = ctx.app.get(StorageService);
+    expect(await storage.listParts(row.storageKey, uploadId)).toHaveLength(1);
     await owner.client.delete(`/media/uploads/${session.id}`).expect(204);
+    // (g) As partes já enviadas saíram do bucket: o envio não existe mais lá.
+    await expect(storage.listParts(row.storageKey, uploadId)).rejects.toSatisfy(
+      (error) => error instanceof StorageError && error.code === 'INVALID_UPLOAD',
+    );
+    expect(await storage.headObject(row.storageKey)).toBeNull();
     // O endereço assinado da parte deixa de valer: o envio não existe mais. (O corpo tem o tamanho exato da
     // parte 2; com outro tamanho a recusa seria pela assinatura, antes de o S3 olhar o envio.)
     const target = session.parts[1]?.uploadUrl as string;
@@ -159,5 +243,44 @@ describe.skipIf(!endpoint)('mídia com armazenamento S3 (serviço real em S3_TES
     const done = await owner.client.post(`/media/uploads/${session.id}/complete`).expect(200);
     expect(done.body).toMatchObject({ status: 'READY', sizeBytes: video.length });
     await owner.client.delete(`/media/${session.id}`).expect(204);
+  });
+
+  it('limpeza por espaço: o arquivo sai do bucket, a miniatura fica e a prévia responde 410', async () => {
+    const opened = await openUpload(owner.client, video).expect(201);
+    const session = opened.body as UploadSession;
+    await putDirect(session, 1);
+    await putDirect(session, 2);
+    await owner.client.post(`/media/uploads/${session.id}/complete`).expect(200);
+    await until(
+      async () => (await owner.client.get(`/media/${session.id}`)).body.thumbnailUrl !== null,
+      20_000,
+      'miniatura do vídeo no S3',
+    );
+    const access = ctx.app.get(MediaAccess);
+    const reading = await access.forPublishing(session.id);
+
+    const result = await ctx.app.get(MediaStoragePurgeService).run(new Date(Date.now() + 1000));
+    expect(result.purged).toEqual([session.id]);
+
+    const storage = ctx.app.get(StorageService);
+    const asset = await ctx.prisma.mediaAsset.findUniqueOrThrow({ where: { id: session.id } });
+    expect(asset.purgedAt).not.toBeNull();
+    expect(await storage.headObject(asset.storageKey)).toBeNull();
+    expect(await storage.headObject(asset.thumbnailKey as string)).not.toBeNull();
+
+    const content = await owner.client.get(`/media/${session.id}/content`).redirects(0);
+    expect(content.status).toBe(410);
+    expect(content.body).toMatchObject({ code: 'MEDIA_PURGED' });
+    const detail = await owner.client.get(`/media/${session.id}`).expect(200);
+    await owner.client.get(detail.body.thumbnailUrl as string).expect(200);
+
+    // Quem publica: não abre mais; e quem já tinha aberto recebe o erro identificável (no S3, também ao pedir o
+    // link público — que seria assinado sem consultar o bucket).
+    expect(await access.forPublishing(session.id)).toBeNull();
+    await expect(reading?.getPublicUrl(60)).rejects.toBeInstanceOf(MediaPurgedError);
+    await expect(reading?.openStream()).rejects.toBeInstanceOf(MediaPurgedError);
+
+    await owner.client.delete(`/media/${session.id}`).expect(204);
+    expect(await storage.headObject(asset.thumbnailKey as string)).toBeNull();
   });
 });

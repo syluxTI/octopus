@@ -179,7 +179,12 @@ export class StreamService implements OnModuleDestroy {
     try {
       const sessionIds = [...new Set([...this.connections].map((connection) => connection.sessionId))];
       const rows = await this.prisma.session.findMany({
-        where: { id: { in: sessionIds }, revokedAt: null, expiresAt: { gt: now }, user: { status: 'ACTIVE' } },
+        where: {
+          id: { in: sessionIds },
+          revokedAt: null,
+          expiresAt: { gt: now },
+          user: { status: 'ACTIVE' },
+        },
         select: { id: true, user: { select: { role: true, workspaceId: true } } },
       });
       const alive = new Map(rows.map((row) => [row.id, row.user]));

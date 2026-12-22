@@ -17,9 +17,9 @@ import {
 import { destinationText, handleOf } from '@/features/connections/connection-view';
 import type { PublishDraft, PublishDraftStore, TargetRef } from '../draft-store';
 import {
-  channelsWithBothYoutubeDestinations,
   compatibilityProblems,
   compatibilityWarnings,
+  hasShortDurationVideo,
   isBlockFull,
   isDestinationFull,
   selectAll,
@@ -27,7 +27,7 @@ import {
   toggleBlock,
   toggleDestination,
   toggleTarget,
-  YOUTUBE_BOTH_RULE,
+  YOUTUBE_BOTH_SHORT_NOTICE,
   type ProfileEntry,
   type ProfileGroup,
   type ServerProblem,
@@ -51,13 +51,15 @@ interface ProfileTileProps {
   marked: ReadonlySet<Destination>;
   /** Destino sugerido para canal do YouTube, quando há vídeo pronto no lote. */
   suggestion: Destination | null;
+  /** Há no lote vídeo com duração de Short (o YouTube o exibe como Short, qualquer que seja o destino). */
+  shortVideo: boolean;
   /** Recusa do servidor para este perfil. */
   serverMessage: string | undefined;
   onToggle: (destination: Destination, on: boolean) => void;
 }
 
 /** Um perfil da grade: selo da rede, nome, situação e a caixa de cada destino que ele atende. */
-function ProfileTile({ entry, marked, suggestion, serverMessage, onToggle }: ProfileTileProps) {
+function ProfileTile({ entry, marked, suggestion, shortVideo, serverMessage, onToggle }: ProfileTileProps) {
   const { profile } = entry;
   const disabled = entry.unavailable !== null;
   const network = NETWORK_LABELS[profile.network];
@@ -130,7 +132,11 @@ function ProfileTile({ entry, marked, suggestion, serverMessage, onToggle }: Pro
           {entry.unavailable} <ConnectionsLink>Resolver em Conexões</ConnectionsLink>
         </p>
       ) : null}
-      {both ? <p className="micro-meta pl-10 text-fg-muted">{YOUTUBE_BOTH_RULE}</p> : null}
+      {both && shortVideo ? (
+        <p data-part="youtube-both" className="micro-meta pl-10 text-fg-muted">
+          {YOUTUBE_BOTH_SHORT_NOTICE}
+        </p>
+      ) : null}
       {suggestion === 'YOUTUBE_SHORTS' && profile.destinations.includes('YOUTUBE_SHORTS') && !disabled && !both ? (
         <p className="micro-meta pl-10 text-fg-muted">
           Os vídeos do lote têm duração de Short: o YouTube os publica como Shorts, mesmo enviados como Vídeo.
@@ -193,7 +199,7 @@ export function ProfilesStep({
     // O aviso de Short do YouTube já aparece no próprio canal.
     (note) => note.destination !== 'YOUTUBE_VIDEO' || !note.messages.every((message) => message.includes('Short')),
   );
-  const bothChannels = channelsWithBothYoutubeDestinations(targets);
+  const shortVideo = hasShortDurationVideo(draft.videos);
   const hasTiktok = destinations.includes('TIKTOK_VIDEO');
   const serverMessages = new Map(problems.flatMap((problem) => problem.profiles ?? []).map((item) => [item.profileId, item.message]));
   const selectedProfiles = new Set(targets.map((target) => target.profileId)).size;
@@ -294,6 +300,7 @@ export function ProfilesStep({
                         entry={entry}
                         marked={marked.get(entry.profile.id) ?? new Set()}
                         suggestion={hasReadyVideo && entry.profile.destinations.length > 1 ? context.youtube : null}
+                        shortVideo={shortVideo}
                         serverMessage={serverMessages.get(entry.profile.id)}
                         onToggle={(destination, on) =>
                           store.setTargets((current) => toggleTarget(current, { profileId: entry.profile.id, destination }, on))
@@ -326,10 +333,9 @@ export function ProfilesStep({
             </InlineAlert>
           ) : null}
 
-          {warnings.length > 0 || bothChannels.length > 0 ? (
+          {warnings.length > 0 ? (
             <InlineAlert tone="info" title="Antes de publicar">
               <ul className="list-disc pl-4">
-                {bothChannels.length > 0 ? <li>{YOUTUBE_BOTH_RULE}</li> : null}
                 {warnings.map((note) => (
                   <li key={targetKey(note.videoKey, note.destination)}>
                     “{note.videoName}” em {DESTINATION_LABELS[note.destination]}: {note.messages.join('; ')}.

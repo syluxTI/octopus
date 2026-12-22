@@ -20,3 +20,4 @@ export * from './contracts/media.js';
 export * from './contracts/publications.js';
 export * from './contracts/dashboard.js';
 export * from './contracts/integrations.js';
+export * from './contracts/comments.js';

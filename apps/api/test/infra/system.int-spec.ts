@@ -14,6 +14,7 @@ import { Test } from '@nestjs/testing';
 import {
   appConfigResponseSchema,
   healthResponseSchema,
+  legalInfoResponseSchema,
   type RealtimeEvent,
   readinessResponseSchema,
   type Role,
@@ -122,7 +123,7 @@ async function createSystemApp(database: TestDatabase, env: EnvOverrides): Promi
 }
 
 /** Função da rota no protótipo do controlador (onde ficam os metadados dos decoradores), sem desvincular o método. */
-function handlerOf(name: 'appConfig' | 'stream'): object {
+function handlerOf(name: 'appConfig' | 'stream' | 'legal' | 'health'): object {
   return (SystemController.prototype as unknown as Record<string, object>)[name] as object;
 }
 
@@ -189,6 +190,8 @@ describe('SystemModule (app de teste com os módulos da infraestrutura)', () => 
       REDIS_PREFIX,
       AMQP_PREFIX,
       APP_NAME: 'POLVO Teste',
+      LEGAL_COMPANY_NAME: 'Sylux Testes Ltda',
+      LEGAL_CONTACT_EMAIL: 'Privacidade@Teste.local',
       PROVIDERS_SIMULATION: 'false',
       META_APP_ID: 'app',
       META_APP_SECRET: 'segredo',
@@ -253,6 +256,8 @@ describe('SystemModule (app de teste com os módulos da infraestrutura)', () => 
           simulation: false,
           aiEnabled: false,
           mediaMaxBytes: 52_428_800,
+          // Banco vazio e sem teto configurado (STORAGE_QUOTA_BYTES=0).
+          storage: { usedBytes: 0, quotaBytes: null },
         });
       },
     );
@@ -263,8 +268,43 @@ describe('SystemModule (app de teste com os módulos da infraestrutura)', () => 
         .set(authHeader(authFor(randomUUID())))
         .expect(200);
       expect(Object.keys(response.body as object).sort()).toEqual(
-        ['aiEnabled', 'appName', 'mediaMaxBytes', 'networksConfigured', 'simulation', 'timezone'].sort(),
+        [
+          'aiEnabled',
+          'appName',
+          'mediaMaxBytes',
+          'networksConfigured',
+          'simulation',
+          'storage',
+          'timezone',
+        ].sort(),
       );
+      expect(JSON.stringify(response.body)).not.toContain('segredo');
+    });
+  });
+
+  describe('GET /public/legal', () => {
+    it('é pública (sem sessão), fica sob o limite de requisições e devolve só os dados legais', async () => {
+      const handler = handlerOf('legal');
+      expect(Reflect.getMetadata(IS_PUBLIC_KEY, handler)).toBe(true);
+      expect(Reflect.getMetadata(ROLES_KEY, handler)).toBeUndefined();
+      // Diferente das sondas de saúde, NÃO dispensa o limite de requisições (vale o de anônimo, por IP).
+      expect(
+        Reflect.getMetadataKeys(handler).filter((key) => String(key).startsWith('THROTTLER:SKIP')),
+      ).toEqual([]);
+      expect(
+        Reflect.getMetadataKeys(handlerOf('health')).filter((key) =>
+          String(key).startsWith('THROTTLER:SKIP'),
+        ),
+      ).not.toEqual([]);
+
+      const response = await api().get('/api/v1/public/legal').expect(200);
+      expect(legalInfoResponseSchema.parse(response.body)).toEqual(response.body);
+      expect(response.body).toEqual({
+        appName: 'POLVO Teste',
+        companyName: 'Sylux Testes Ltda',
+        contactEmail: 'privacidade@teste.local',
+        appUrl: ctx.app.get(AppConfig).env.APP_URL,
+      });
       expect(JSON.stringify(response.body)).not.toContain('segredo');
     });
   });
@@ -448,7 +488,9 @@ describe('SystemModule com dependências fora do ar (tolerância)', () => {
         checks: { database: 'up', redis: 'down', rabbitmq: 'down' },
       });
 
-      // Rotas que não dependem do que caiu seguem funcionando.
+      // Rotas que não dependem do que caiu seguem funcionando. Sem e-mail de contato configurado: null.
+      const legal = await api.get('/api/v1/public/legal').expect(200);
+      expect(legal.body).toMatchObject({ companyName: 'Sylux', contactEmail: null });
       await api
         .get('/api/v1/config')
         .set(authHeader(authFor(randomUUID())))

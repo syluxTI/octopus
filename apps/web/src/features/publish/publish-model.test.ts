@@ -19,6 +19,9 @@ import {
   buildRequest,
   collectIssues,
   compatibilityProblems,
+  compatibilityWarnings,
+  formatMinutesSpan,
+  hasShortDurationVideo,
   effectiveTargets,
   isBlockFull,
   isDestinationFull,
@@ -28,6 +31,9 @@ import {
   publishSummary,
   scheduledInstant,
   selectAll,
+  STAGGER_CHOICES,
+  staggerForecast,
+  staggerLabel,
   suggestedYoutubeDestination,
   toggleBlock,
   toggleDestination,
@@ -153,6 +159,82 @@ describe('vídeo × destino', () => {
       { videoKey: draft.videos[0]?.key, videoName: 'lancamento.mp4', destination: 'YOUTUBE_SHORTS', messages: [reason] },
     ]);
   });
+
+  it('Facebook acima de 90 segundos não é mais incompatível: vira aviso de que sai como vídeo comum da Página (P8)', () => {
+    const long = videos([120_000]);
+    expect(compatibilityProblems(long, ['FACEBOOK_REELS'])).toEqual([]);
+    expect(compatibilityWarnings(long, ['FACEBOOK_REELS'])).toEqual([
+      {
+        videoKey: long[0]?.key,
+        videoName: 'lancamento.mp4',
+        destination: 'FACEBOOK_REELS',
+        messages: [expect.stringMatching(/saem como vídeo comum da Página, não como Reel$/)],
+      },
+    ]);
+    // Até 90 segundos continua Reel, sem aviso.
+    expect(compatibilityWarnings(videos([90_000]), ['FACEBOOK_REELS'])).toEqual([]);
+    // Servidor que não informou o destino: valem as regras do contrato, que aceitam o vídeo longo.
+    const unknown = draftOf((store) => store.addAssets([mediaFixture({ durationMs: 120_000, compatibility: [] })])).videos;
+    expect(compatibilityProblems(unknown, ['FACEBOOK_REELS'])).toEqual([]);
+  });
+
+  it('sabe quando há vídeo com duração de Short no lote (aviso de YouTube + Shorts no mesmo canal)', () => {
+    expect(hasShortDurationVideo(videos([42_000, 600_000]))).toBe(true);
+    expect(hasShortDurationVideo(videos([600_000]))).toBe(false);
+    expect(hasShortDurationVideo([])).toBe(false);
+  });
+});
+
+describe('opções do envio (P2)', () => {
+  const instagram = (index: number): TargetRef => ({ profileId: `perfil-ig-${index}`, destination: 'INSTAGRAM_REELS' });
+
+  it('oferece de "todos ao mesmo tempo" até o teto do contrato, com rótulos curtos', () => {
+    expect(STAGGER_CHOICES).toEqual([0, 1, 2, 5, 10, 15, 30, 60, 120]);
+    expect(STAGGER_CHOICES.map(staggerLabel)).toEqual([
+      'Todos ao mesmo tempo',
+      '1 min',
+      '2 min',
+      '5 min',
+      '10 min',
+      '15 min',
+      '30 min',
+      '1 h',
+      '2 h',
+    ]);
+    expect([1, 5, 60, 90, 125].map(formatMinutesSpan)).toEqual([
+      '1 minuto',
+      '5 minutos',
+      '1 hora',
+      '1 hora e 30 minutos',
+      '2 horas e 5 minutos',
+    ]);
+  });
+
+  it('a previsão vale pela rede com mais perfis marcados; o canal com Vídeo e Shorts conta duas entregas', () => {
+    const targets: TargetRef[] = [
+      instagram(1),
+      instagram(2),
+      instagram(3),
+      { profileId: TIKTOK_AURORA, destination: 'TIKTOK_VIDEO' },
+      { profileId: YOUTUBE_AURORA, destination: 'YOUTUBE_VIDEO' },
+      { profileId: YOUTUBE_AURORA, destination: 'YOUTUBE_SHORTS' },
+    ];
+    expect(staggerForecast(targets, 10)).toEqual({
+      network: 'INSTAGRAM',
+      profiles: 3,
+      lastAfterMinutes: 20,
+      text: 'O último perfil de Instagram sai cerca de 20 minutos depois do primeiro.',
+    });
+    expect(staggerForecast([...targets, instagram(4), instagram(5), instagram(6), instagram(7)], 15)?.text).toBe(
+      'O último perfil de Instagram sai cerca de 1 hora e 30 minutos depois do primeiro.',
+    );
+    // Nada a escalonar: intervalo zero, ou uma entrega por rede.
+    expect(staggerForecast(targets, 0)).toBeNull();
+    expect(staggerForecast(targets.slice(2, 5), 10)).toBeNull();
+    // Vídeo e Shorts do mesmo canal são duas entregas do YouTube: a API escalona a segunda.
+    expect(staggerForecast(targets.slice(2), 10)).toMatchObject({ network: 'YOUTUBE', profiles: 2, lastAfterMinutes: 10 });
+    expect(staggerForecast([], 10)).toBeNull();
+  });
 });
 
 describe('o que falta para publicar', () => {
@@ -264,6 +346,21 @@ describe('corpo de POST /publications', () => {
       { profileId: TIKTOK_AURORA, destination: 'TIKTOK_VIDEO' },
       { profileId: YOUTUBE_AURORA, destination: 'YOUTUBE_SHORTS' },
     ]);
+    // As duas opções do envio vão sempre, desligadas por padrão (P2).
+    expect(request).toMatchObject({ varyTextPerProfile: false, staggerMinutes: 0 });
+  });
+
+  it('leva as opções do envio escolhidas no rascunho: variação por perfil e intervalo', () => {
+    const draft = draftOf((store) => {
+      store.addAssets([mediaFixture()]);
+      const key = store.getState().videos[0]?.key ?? '';
+      store.setBaseText(key, 'Texto-base');
+      store.editDestinationText(key, 'INSTAGRAM_REELS', { body: 'Legenda' });
+      store.setPublishOptions({ varyTextPerProfile: true, staggerMinutes: 15 });
+    });
+    const request = buildRequest(draft, [{ profileId: INSTAGRAM_AURORA, destination: 'INSTAGRAM_REELS' }]);
+    expect(createPublicationsRequestSchema.safeParse(request).success).toBe(true);
+    expect(request).toMatchObject({ mode: 'NOW', varyTextPerProfile: true, staggerMinutes: 15 });
   });
 
   it('descreve a origem do texto de cada destino', () => {
@@ -422,9 +519,47 @@ describe('recusas do servidor no lugar certo', () => {
       { step: 'when', title: 'Horário no passado', messages: ['O horário já passou.'] },
     ]);
     expect(map({ status: 422, code: 'NO_TARGETS', message: 'Nenhum perfil escolhido.' })[0]).toMatchObject({ step: 'profiles' });
+    // Vídeo "pronto" que a API recusa: o arquivo foi removido para liberar espaço (P6).
+    expect(
+      map({ status: 409, code: 'MEDIA_NOT_READY', message: 'Vídeo não pronto.', meta: { media: [{ mediaAssetId: mediaId(), status: 'READY' }] } })[0],
+    ).toMatchObject({
+      step: 'videos',
+      messages: ['O arquivo de “lancamento.mp4” foi removido para liberar espaço. Remova-o do lote e envie o vídeo de novo.'],
+    });
+    expect(map({ status: 410, code: 'MEDIA_PURGED', message: 'O arquivo deste vídeo foi removido.' })[0]).toMatchObject({
+      step: 'videos',
+      title: 'O arquivo de um vídeo foi removido',
+    });
     expect(map({ status: 500, code: 'INTERNAL_ERROR', message: 'Erro interno.' })).toEqual([
       { step: 'general', title: 'Não foi possível publicar', messages: ['Erro interno.'] },
     ]);
     expect(first?.name).toBe('lancamento.mp4');
+  });
+
+  it('recusas da IA na variação por perfil vão para o passo "Quando", com a saída de publicar sem a variação', () => {
+    const varied = { ...request, varyTextPerProfile: true };
+    const mapVaried = (init: ConstructorParameters<typeof ApiError>[0]) =>
+      mapPublishError(new ApiError(init), { request: varied, videos: draft.videos, profiles });
+
+    expect(mapVaried({ status: 409, code: 'PROVIDER_NOT_CONFIGURED', message: 'A IA não está configurada.' })).toEqual([
+      {
+        step: 'when',
+        title: 'A IA não está configurada',
+        messages: [
+          expect.stringContaining('este servidor está sem a chave dela. Nada foi publicado.'),
+          expect.stringContaining('publicar sem a variação'),
+        ],
+        withoutVariation: true,
+      },
+    ]);
+    expect(mapVaried({ status: 503, code: 'AI_UNAVAILABLE', message: 'A IA não respondeu.' })[0]).toMatchObject({
+      step: 'when',
+      title: 'A IA não respondeu',
+      withoutVariation: true,
+    });
+    // Sem a variação pedida, o mesmo código é uma falha geral: não há o que desligar.
+    expect(map({ status: 503, code: 'AI_UNAVAILABLE', message: 'A IA não respondeu.' })).toEqual([
+      { step: 'general', title: 'Não foi possível publicar', messages: ['A IA não respondeu.'] },
+    ]);
   });
 });

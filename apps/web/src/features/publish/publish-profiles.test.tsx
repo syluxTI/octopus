@@ -8,7 +8,7 @@ import { renderApp } from '@/test/render';
 import { API, apiError, server } from '@/test/server';
 import type { PublishDraftStore } from './draft-store';
 import { BATCH_ID, INSTAGRAM_AURORA, mediaFixture, mediaId, TIKTOK_AURORA, YOUTUBE_AURORA } from './fixtures';
-import { TIKTOK_DRAFT_NOTICE, TIKTOK_DRAFT_TITLE, YOUTUBE_BOTH_RULE } from './publish-model';
+import { TIKTOK_DRAFT_NOTICE, TIKTOK_DRAFT_TITLE, YOUTUBE_BOTH_SHORT_NOTICE } from './publish-model';
 import {
   draftStore,
   missingItems,
@@ -151,7 +151,7 @@ describe('Publicar — passo 3: perfis', () => {
     ).toBe(true);
   });
 
-  it('canal do YouTube: sugere Shorts para vídeo curto, explica a regra com os dois marcados e envia os dois destinos', async () => {
+  it('canal do YouTube: sugere Shorts para vídeo curto; com os dois marcados avisa que são dois envios exibidos como Shorts, e envia os dois destinos', async () => {
     const user = setupUser();
     seedReady({ durationMs: 42_000 });
     const { app, state } = await openPublish();
@@ -168,7 +168,14 @@ describe('Publicar — passo 3: perfis', () => {
 
     await user.click(profileBox('YouTube', 'Canal Aurora', 'Shorts'));
     await user.click(profileBox('YouTube', 'Canal Aurora', 'Vídeo'));
-    expect(profiles().getAllByText(YOUTUBE_BOTH_RULE).length).toBeGreaterThan(0);
+    // P1: um envio para cada destino. O aviso é só informativo (nada de "enviado uma vez só" ou "Não enviado").
+    expect(YOUTUBE_BOTH_SHORT_NOTICE).toBe(
+      'Vídeo e Shorts marcados: serão dois envios neste canal. Como o vídeo tem até 3 minutos, o YouTube exibe os dois como Shorts.',
+    );
+    expect(profileBox('YouTube', 'Canal Aurora', 'Vídeo').closest('[data-profile]')).toHaveTextContent(YOUTUBE_BOTH_SHORT_NOTICE);
+    expect(profiles().getAllByText(YOUTUBE_BOTH_SHORT_NOTICE)).toHaveLength(1);
+    expect(step('Perfis')).not.toHaveTextContent(/uma vez só|Não enviado|atendid/);
+    expect(missingItems()).toEqual([]);
     expect(profiles().getByText('1 perfil marcado · 2 destinos')).toBeInTheDocument();
     expect(summary()).toBe('1 vídeo × 2 destinos = 2 publicações');
 
@@ -223,6 +230,44 @@ describe('Publicar — passo 3: perfis', () => {
       'Vídeo · sugerido',
     );
     expect(profiles().queryByText(/Os vídeos do lote têm duração de Short/)).not.toBeInTheDocument();
+  });
+
+  it('vídeo longo com Vídeo e Shorts marcados: dois envios, sem aviso de Short', async () => {
+    const user = setupUser();
+    seedReady({ durationMs: 150_000 + 60_000 });
+    const { app, state } = await openPublish();
+
+    await user.click(profileBox('YouTube', 'Canal Aurora', 'Vídeo'));
+    await user.click(profileBox('YouTube', 'Canal Aurora', 'Shorts'));
+    expect(profiles().queryByText(YOUTUBE_BOTH_SHORT_NOTICE)).not.toBeInTheDocument();
+    expect(summary()).toBe('1 vídeo × 2 destinos = 2 publicações');
+
+    await user.click(publishButton());
+    await waitFor(() => expect(where(app)).toBe(publishBatchPath(BATCH_ID)));
+    expect(state.publishCalls[0]?.targets).toEqual([
+      { profileId: YOUTUBE_AURORA, destination: 'YOUTUBE_VIDEO' },
+      { profileId: YOUTUBE_AURORA, destination: 'YOUTUBE_SHORTS' },
+    ]);
+  });
+
+  it('Facebook acima de 90 segundos: não bloqueia, avisa que sai como vídeo comum da Página (P8)', async () => {
+    const user = setupUser();
+    seedReady({ durationMs: 120_000 });
+    const { app, state } = await openPublish();
+
+    await user.click(profileBox('Facebook', 'Aurora Estética'));
+
+    expect(profiles().queryByText('Há vídeo que um destino marcado não aceita')).not.toBeInTheDocument();
+    expect(profiles().getByText('Antes de publicar')).toBeInTheDocument();
+    expect(step('Perfis')).toHaveTextContent(
+      /“lancamento\.mp4” em Facebook( Reels)?: Vídeos acima de 90 segundos saem como vídeo comum da Página, não como Reel\./,
+    );
+    expect(missingItems()).toEqual([]);
+    expect(publishButton()).toBeEnabled();
+
+    await user.click(publishButton());
+    await waitFor(() => expect(where(app)).toBe(publishBatchPath(BATCH_ID)));
+    expect(state.publishCalls[0]?.targets).toEqual([expect.objectContaining({ destination: 'FACEBOOK_REELS' })]);
   });
 
   it('Instagram: a opção de mostrar no feed nasce ligada e vai em texts[].options', async () => {

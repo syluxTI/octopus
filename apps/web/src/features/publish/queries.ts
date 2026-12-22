@@ -92,8 +92,10 @@ export function useCreatePublications() {
 // ── Reutilizar (RF-25) ───────────────────────────────────────────────────────
 export interface ReuseSource {
   publication: PublicationDetail;
-  /** O vídeo da publicação, se ainda existe e está pronto. */
+  /** O vídeo da publicação, se ainda existe, está pronto e o arquivo não foi removido. */
   media: MediaAsset | null;
+  /** O arquivo do vídeo foi removido para liberar espaço (decisão P6): só o texto pode ser reaproveitado. */
+  purged: boolean;
 }
 
 /** GET /publications/:id + GET /media/:id — o vídeo e o texto-base de uma publicação, para abrir Publicar com eles. */
@@ -105,12 +107,16 @@ export function useReuseSource(publicationId: string | null) {
         schema: publicationDetailSchema,
         signal,
       });
+      if (publication.media.purgedAt != null) return { publication, media: null, purged: true };
       try {
         const media = await fetchMedia(publication.media.id, signal);
-        return { publication, media: media.status === 'READY' ? media : null };
+        if (media.purgedAt != null) return { publication, media: null, purged: true };
+        return { publication, media: media.status === 'READY' ? media : null, purged: false };
       } catch (error) {
         // O vídeo foi apagado da biblioteca: ainda dá para reaproveitar o texto.
-        if (isApiError(error) && error.status === 404) return { publication, media: null };
+        if (isApiError(error) && error.status === 404) return { publication, media: null, purged: false };
+        // 410 MEDIA_PURGED: o arquivo foi removido para liberar espaço.
+        if (isApiError(error) && error.code === 'MEDIA_PURGED') return { publication, media: null, purged: true };
         throw error;
       }
     },

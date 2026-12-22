@@ -114,3 +114,31 @@ describe('rascunho de Publicar — fim da sessão', () => {
     expect(hasPendingDraft()).toBe(false);
   });
 });
+
+describe('rascunho de Publicar — opções do envio (P2)', () => {
+  it('nascem desligadas, ficam no rascunho e voltam ao padrão depois de publicar', () => {
+    const store = getDraftStore('usuario:area');
+    expect(store.getState()).toMatchObject({ varyTextPerProfile: false, staggerMinutes: 0 });
+
+    store.setPublishOptions({ varyTextPerProfile: true });
+    store.setPublishOptions({ staggerMinutes: 10 });
+    // Quem pega o rascunho de novo (a tela, ao voltar para a aba) encontra as mesmas escolhas.
+    expect(getDraftStore('usuario:area').getState()).toMatchObject({ varyTextPerProfile: true, staggerMinutes: 10 });
+
+    store.reset();
+    expect(store.getState()).toMatchObject({ varyTextPerProfile: false, staggerMinutes: 0 });
+  });
+
+  it('o intervalo fica inteiro e dentro do teto do contrato; valor inválido não muda nada', () => {
+    const store = getDraftStore('usuario:area');
+    store.setPublishOptions({ staggerMinutes: 999 });
+    expect(store.getState().staggerMinutes).toBe(120);
+    store.setPublishOptions({ staggerMinutes: -5 });
+    expect(store.getState().staggerMinutes).toBe(0);
+    store.setPublishOptions({ staggerMinutes: 4.6 });
+    expect(store.getState().staggerMinutes).toBe(5);
+    const before = store.getState();
+    store.setPublishOptions({ staggerMinutes: Number.NaN });
+    expect(store.getState()).toBe(before);
+  });
+});

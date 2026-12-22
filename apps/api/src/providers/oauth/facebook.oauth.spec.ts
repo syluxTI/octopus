@@ -49,11 +49,15 @@ describe('FacebookOAuthProvider', () => {
       redirect_uri: REDIRECT,
       state: 'estado-1',
       response_type: 'code',
-      scope: 'pages_show_list,pages_read_engagement,pages_manage_posts,read_insights,pages_manage_engagement',
+      scope:
+        'pages_show_list,pages_read_engagement,pages_manage_posts,read_insights,pages_manage_engagement,pages_read_user_content',
     });
     expect(provider.usesPkce).toBe(false);
     expect(provider.scopes).toEqual(FACEBOOK_OAUTH_SCOPES);
-    expect(provider.scopes).not.toContain('pages_read_user_content');
+    // Onda 6: comentários.
+    expect(provider.scopes).toContain('pages_read_user_content');
+    expect(provider.scopes).toContain('pages_manage_engagement');
+    expect(provider.scopes).toContain('pages_read_engagement');
   });
 
   it('troca o código, estende para token longo e lê as permissões concedidas', async () => {

@@ -22,6 +22,7 @@ export const mediaSelect = {
   audioCodec: true,
   thumbnailKey: true,
   uploadState: true,
+  purgedAt: true,
   createdAt: true,
   updatedAt: true,
   _count: { select: { publications: true } },
@@ -78,12 +79,14 @@ export function toMediaAssetDto(row: MediaRow): MediaAssetDto {
     contentUrl: mediaContentUrl(row.id),
     publicationCount: row._count.publications,
     compatibility:
-      row.status === 'READY' && durationMs !== null
+      // Vídeo sem arquivo não pode ser reutilizado: não há o que conferir contra os destinos.
+      row.status === 'READY' && durationMs !== null && row.purgedAt === null
         ? DESTINATIONS.map((destination) => {
             const { ok, reasons } = checkMediaCompatibility(destination, { durationMs, sizeBytes });
             return { destination, ok, reasons };
           })
         : [],
+    purgedAt: row.purgedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }

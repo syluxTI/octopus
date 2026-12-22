@@ -15,8 +15,10 @@ import {
  * linha perdeu a corrida e não faz mais nada com a entrega.
  *
  *   DE                            PARA           QUEM          QUANDO / O QUE GRAVA
- *   (criação)                     SCHEDULED      API           dueAt = agora (NOW) ou scheduledAt (SCHEDULED)
- *   (criação)                     SKIPPED        API           não enviada de propósito (skippedReason; ex.: D4)
+ *   (criação)                     SCHEDULED      API           dueAt = agora (NOW) ou scheduledAt (SCHEDULED), mais
+ *                                                              staggerIndex × staggerMinutes (intervalo entre perfis)
+ *   (criação)                     SKIPPED        API           não enviada de propósito (skippedReason); hoje nenhuma
+ *                                                              regra cria (a D4 do YouTube foi substituída pela P1)
  *   SCHEDULED | WAITING_LIMIT     QUEUED         agendador     dueAt <= agora: publica a mensagem; queuedAt = agora;
  *                                                              dueAt = agora + QUEUE_LEASE_SECONDS
  *   QUEUED | PUBLISHING           QUEUED         agendador     dueAt <= agora (mensagem perdida, consumidor caiu ou

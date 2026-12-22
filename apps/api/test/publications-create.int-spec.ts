@@ -7,7 +7,6 @@ import {
 } from '@polvo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MediaAsset } from '../src/generated/prisma/client.js';
-import { SKIPPED_BY_SHORT_REASON } from '../src/modules/publications/publication-create.service.js';
 import {
   captureRealtime,
   type ConnectionFixture,
@@ -147,7 +146,11 @@ describe('POST /publications (criar em lote)', () => {
         contentUrl: `/api/v1/media/${video.id}/content`,
         thumbnailUrl: null,
         durationMs: 30_000,
+        purgedAt: null,
       },
+      // Decisão P2: desligados por padrão, e a API sempre informa.
+      varyTextPerProfile: false,
+      staggerMinutes: 0,
     });
     expect(publication.texts.map((entry) => entry.destination)).toEqual([
       'INSTAGRAM_REELS',
@@ -175,6 +178,7 @@ describe('POST /publications (criar em lote)', () => {
         attempts: 0,
         errorKind: null,
         skippedReason: null,
+        text: null,
       });
       expect(new Date(target.dueAt).getTime()).toBeGreaterThanOrEqual(startedAt - 1000);
       expect(new Date(target.dueAt).getTime()).toBeLessThanOrEqual(Date.now());
@@ -237,7 +241,9 @@ describe('POST /publications (criar em lote)', () => {
       mode: 'NOW',
       mediaAssetId: video.id,
       targets: 5,
-      skipped: 0,
+      staggerMinutes: 0,
+      varyTextPerProfile: false,
+      variedTargets: 0,
     });
     expect(JSON.stringify(audit.meta)).not.toMatch(/Legenda|Lançamento/);
   });
@@ -349,35 +355,34 @@ describe('POST /publications (criar em lote)', () => {
       expect(notReady.message).toContain('cru.mp4');
       expect(notReady.meta).toEqual({ media: [{ mediaAssetId: processing.id, status: 'PROCESSING' }] });
 
-      const long = await newVideo({ durationMs: 120_000, originalName: 'longo.mp4' });
+      // 11 minutos: Instagram e Facebook aceitam (P8: acima de 90 s o Facebook publica como vídeo comum da
+      // Página); o TikTok não.
+      const long = await newVideo({ durationMs: 11 * 60_000, originalName: 'longo.mp4' });
       const invalid = await expectRejected(
         {
           items: [
             {
               mediaAssetId: long.id,
               baseText: 'Texto',
-              texts: [text('INSTAGRAM_REELS'), text('FACEBOOK_REELS')],
+              texts: [text('INSTAGRAM_REELS'), text('FACEBOOK_REELS'), text('TIKTOK_VIDEO')],
             },
           ],
           targets: [
             { profileId: instagram.profile.id, destination: 'INSTAGRAM_REELS' },
             { profileId: facebook.profile.id, destination: 'FACEBOOK_REELS' },
+            { profileId: tiktok.profile.id, destination: 'TIKTOK_VIDEO' },
           ],
           mode: 'NOW',
         },
         422,
         'MEDIA_INVALID',
       );
-      expect(invalid.message).toContain('Facebook aceita vídeos de até 90 segundos');
-      expect(invalid.meta).toEqual({
-        media: [
-          {
-            mediaAssetId: long.id,
-            destination: 'FACEBOOK_REELS',
-            reasons: ['Facebook aceita vídeos de até 90 segundos'],
-          },
-        ],
+      expect(invalid.message).toContain('TikTok aceita vídeos de até');
+      expect(invalid.message).toContain('longo.mp4');
+      expect(invalid.meta).toMatchObject({
+        media: [{ mediaAssetId: long.id, destination: 'TIKTOK_VIDEO' }],
       });
+      expect((invalid.meta!['media'] as unknown[]).length).toBe(1);
     });
 
     it('TARGET_INVALID diz qual alvo e por quê', async () => {
@@ -539,14 +544,14 @@ describe('POST /publications (criar em lote)', () => {
     });
   });
 
-  describe('YouTube + Shorts no mesmo canal (D4)', () => {
+  describe('YouTube + Shorts no mesmo canal (P1: um envio para cada)', () => {
     const youtubeBody = (mediaAssetId: string, targets: unknown[]) => ({
       items: [{ mediaAssetId, baseText: 'Texto', texts: [text('YOUTUBE_VIDEO'), text('YOUTUBE_SHORTS')] }],
       targets,
       mode: 'NOW',
     });
 
-    it('vídeo curto: cria as duas entregas, mas a de vídeo comum nasce SKIPPED com o motivo', async () => {
+    it('vídeo curto: as DUAS entregas do canal são criadas para envio; nenhuma nasce SKIPPED', async () => {
       const second = await createConnection(ctx, { workspaceId: user.workspaceId, network: 'YOUTUBE' });
       const response = await user.client
         .post('/publications')
@@ -554,41 +559,36 @@ describe('POST /publications (criar em lote)', () => {
           youtubeBody(video.id, [
             { profileId: youtube.profile.id, destination: 'YOUTUBE_VIDEO' },
             { profileId: youtube.profile.id, destination: 'YOUTUBE_SHORTS' },
-            // Outro canal, só com vídeo comum: segue normalmente.
             { profileId: second.profile.id, destination: 'YOUTUBE_VIDEO' },
           ]),
         )
         .expect(201);
       const publication = response.body.publications[0] as PublicationDetail;
-      const status = (profileId: string, destination: Destination) =>
-        publication.targets.find(
-          (target) => target.profile.id === profileId && target.destination === destination,
-        )!;
-      expect(status(youtube.profile.id, 'YOUTUBE_VIDEO')).toMatchObject({
-        status: 'SKIPPED',
-        skippedReason: SKIPPED_BY_SHORT_REASON,
-      });
-      expect(status(youtube.profile.id, 'YOUTUBE_SHORTS')).toMatchObject({
-        status: 'SCHEDULED',
-        skippedReason: null,
-      });
-      expect(status(second.profile.id, 'YOUTUBE_VIDEO')).toMatchObject({
-        status: 'SCHEDULED',
-        skippedReason: null,
-      });
+      expect(publication.targets).toHaveLength(3);
+      for (const target of publication.targets) {
+        expect(target).toMatchObject({ status: 'SCHEDULED', skippedReason: null, finishedAt: null });
+      }
+      expect(
+        publication.targets
+          .filter((target) => target.profile.id === youtube.profile.id)
+          .map((target) => target.destination),
+      ).toEqual(['YOUTUBE_VIDEO', 'YOUTUBE_SHORTS']);
       expect(publication).toMatchObject({
         status: 'PROCESSING',
-        counts: { total: 3, queue: 2, other: 1 },
+        counts: { total: 3, queue: 3, published: 0, failed: 0, other: 0 },
         destinations: ['YOUTUBE_VIDEO', 'YOUTUBE_SHORTS'],
       });
       expect(publication.texts.map((entry) => entry.destination)).toEqual([
         'YOUTUBE_VIDEO',
         'YOUTUBE_SHORTS',
       ]);
+      const stored = await ctx.prisma.publication.findUniqueOrThrow({ where: { id: publication.id } });
+      expect(stored).toMatchObject({ targetsTotal: 3, targetsPublished: 0, targetsFailed: 0 });
       const audit = await ctx.prisma.auditLog.findFirstOrThrow({
         where: { action: 'publication.created', entityId: publication.id },
       });
-      expect(audit.meta).toMatchObject({ targets: 3, skipped: 1 });
+      expect(audit.meta).toMatchObject({ targets: 3 });
+      expect(audit.meta).not.toHaveProperty('skipped');
     });
 
     it('vídeo longo: o vídeo comum é enviado; com Shorts junto, o vídeo é recusado para Shorts', async () => {
@@ -619,6 +619,148 @@ describe('POST /publications (criar em lote)', () => {
         },
       ]);
     });
+  });
+
+  describe('intervalo entre perfis (P2: staggerMinutes)', () => {
+    const MINUTE = 60_000;
+    /** Instagram, 2 Páginas, TikTok e o canal do YouTube com vídeo e Shorts — nesta ordem no corpo. */
+    const staggerBody = (extra: Record<string, unknown>) => ({
+      items: [
+        {
+          mediaAssetId: video.id,
+          baseText: 'Texto',
+          texts: [
+            text('INSTAGRAM_REELS'),
+            text('FACEBOOK_REELS'),
+            text('YOUTUBE_VIDEO'),
+            text('YOUTUBE_SHORTS'),
+          ],
+        },
+      ],
+      targets: [
+        { profileId: facebook.profiles[1]!.id, destination: 'FACEBOOK_REELS' },
+        { profileId: instagram.profile.id, destination: 'INSTAGRAM_REELS' },
+        { profileId: youtube.profile.id, destination: 'YOUTUBE_SHORTS' },
+        { profileId: facebook.profiles[0]!.id, destination: 'FACEBOOK_REELS' },
+        { profileId: youtube.profile.id, destination: 'YOUTUBE_VIDEO' },
+      ],
+      ...extra,
+    });
+    /** Posição esperada de cada alvo dentro da SUA rede, na ordem do corpo. */
+    const expectedIndex = (profileId: string, destination: Destination): number => {
+      if (profileId === facebook.profiles[0]!.id) return 1;
+      if (destination === 'YOUTUBE_VIDEO') return 1;
+      return 0;
+    };
+
+    it('publicar agora: o 1º perfil de cada rede sai na hora e os seguintes N minutos depois, por rede', async () => {
+      const startedAt = Date.now();
+      const response = await user.client
+        .post('/publications')
+        .send(staggerBody({ mode: 'NOW', staggerMinutes: 15 }))
+        .expect(201);
+      const publication = createPublicationsResponseSchema.parse(response.body).publications[0]!;
+      // Há entrega com hora futura, mas "publicar agora" já está em andamento.
+      expect(publication).toMatchObject({ status: 'PROCESSING', staggerMinutes: 15, mode: 'NOW' });
+      expect(publication.counts).toMatchObject({ total: 5, queue: 5 });
+
+      const rows = await ctx.prisma.publicationTarget.findMany({ where: { publicationId: publication.id } });
+      const base = Math.min(...rows.map((row) => row.dueAt.getTime()));
+      expect(base).toBeGreaterThanOrEqual(startedAt - 1000);
+      expect(base).toBeLessThanOrEqual(Date.now());
+      for (const row of rows) {
+        const index = expectedIndex(row.profileId, row.destination);
+        expect(row.staggerIndex, `${row.destination}`).toBe(index);
+        expect(row.dueAt.getTime()).toBe(base + index * 15 * MINUTE);
+        expect(row.status).toBe('SCHEDULED');
+      }
+      // A saída mostra a hora prevista de cada entrega.
+      for (const target of publication.targets) {
+        const index = expectedIndex(target.profile.id, target.destination);
+        expect(new Date(target.dueAt).getTime()).toBe(base + index * 15 * MINUTE);
+      }
+      const stored = await ctx.prisma.publication.findUniqueOrThrow({ where: { id: publication.id } });
+      expect(stored.staggerMinutes).toBe(15);
+      const audit = await ctx.prisma.auditLog.findFirstOrThrow({
+        where: { action: 'publication.created', entityId: publication.id },
+      });
+      expect(audit.meta).toMatchObject({ staggerMinutes: 15, varyTextPerProfile: false, variedTargets: 0 });
+    });
+
+    it('agendada: o escalonamento parte do horário agendado; a publicação continua SCHEDULED', async () => {
+      const scheduledAt = new Date(Date.now() + 3 * 3600_000);
+      scheduledAt.setMilliseconds(0);
+      const response = await user.client
+        .post('/publications')
+        .send(staggerBody({ mode: 'SCHEDULED', scheduledAt: scheduledAt.toISOString(), staggerMinutes: 7 }))
+        .expect(201);
+      const publication = (response.body as CreatePublicationsResponse).publications[0]!;
+      expect(publication).toMatchObject({
+        status: 'SCHEDULED',
+        staggerMinutes: 7,
+        scheduledAt: scheduledAt.toISOString(),
+      });
+      for (const target of publication.targets) {
+        const index = expectedIndex(target.profile.id, target.destination);
+        expect(new Date(target.dueAt).getTime()).toBe(scheduledAt.getTime() + index * 7 * MINUTE);
+      }
+    });
+
+    it('sem intervalo (padrão) todos saem juntos, mas a posição na rede fica gravada; valor fora da faixa é recusado', async () => {
+      const response = await user.client
+        .post('/publications')
+        .send(staggerBody({ mode: 'NOW' }))
+        .expect(201);
+      const publication = (response.body as CreatePublicationsResponse).publications[0]!;
+      expect(publication.staggerMinutes).toBe(0);
+      expect(new Set(publication.targets.map((target) => target.dueAt)).size).toBe(1);
+      const rows = await ctx.prisma.publicationTarget.findMany({ where: { publicationId: publication.id } });
+      expect(rows.map((row) => row.staggerIndex).sort()).toEqual([0, 0, 0, 1, 1]);
+
+      await expectRejected(staggerBody({ mode: 'NOW', staggerMinutes: 121 }), 422, 'VALIDATION_ERROR');
+      await expectRejected(staggerBody({ mode: 'NOW', staggerMinutes: -1 }), 422, 'VALIDATION_ERROR');
+    });
+  });
+
+  describe('variação por perfil (P2) sem chave de IA', () => {
+    const twoPages = (extra: Record<string, unknown> = {}) => ({
+      items: [{ mediaAssetId: video.id, baseText: 'Texto', texts: [text('FACEBOOK_REELS')] }],
+      targets: facebook.profiles.map((profile) => ({ profileId: profile.id, destination: 'FACEBOOK_REELS' })),
+      mode: 'NOW',
+      ...extra,
+    });
+
+    it('destino com 2 ou mais perfis: 409 PROVIDER_NOT_CONFIGURED e nada é criado', async () => {
+      const rejected = await expectRejected(
+        twoPages({ varyTextPerProfile: true }),
+        409,
+        'PROVIDER_NOT_CONFIGURED',
+      );
+      expect(rejected.message).toContain('variação');
+    });
+
+    it('cada destino com um só perfil: não há o que variar, cria com o texto do destino', async () => {
+      const response = await user.client
+        .post('/publications')
+        .send(simpleBody({ varyTextPerProfile: true }))
+        .expect(201);
+      const publication = (response.body as CreatePublicationsResponse).publications[0]!;
+      expect(publication.varyTextPerProfile).toBe(true);
+      expect(publication.targets.map((target) => target.text)).toEqual([null]);
+    });
+  });
+
+  it('vídeo com o arquivo removido (purgedAt): 409 MEDIA_NOT_READY e nada é criado', async () => {
+    const purged = await newVideo({ originalName: 'antigo.mp4' });
+    await ctx.prisma.mediaAsset.update({ where: { id: purged.id }, data: { purgedAt: new Date() } });
+    const rejected = await expectRejected(
+      { ...simpleBody(), items: [{ ...simpleBody().items[0], mediaAssetId: purged.id }] },
+      409,
+      'MEDIA_NOT_READY',
+    );
+    expect(rejected.message).toContain('antigo.mp4');
+    expect(rejected.message).toContain('removido');
+    expect(rejected.meta!['media']).toEqual([{ mediaAssetId: purged.id, status: 'READY' }]);
   });
 
   it('TikTok (rascunho, D15): sem opções; privacidade antiga é ignorada e a criação não consulta a rede', async () => {

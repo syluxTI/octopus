@@ -1,6 +1,13 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { invalidateAllAfterReconnect, invalidateDomains, INVALIDATION_WINDOW_MS } from './realtime-invalidation';
+import { queryKeys } from './query-keys';
+import {
+  invalidateAllAfterReconnect,
+  invalidateDomains,
+  INVALIDATION_WINDOW_MS,
+  REALTIME_INVALIDATIONS,
+} from './realtime-invalidation';
+import { REALTIME_EVENT_TYPES } from './realtime';
 
 /** Uma consulta do domínio com leitura controlada pelo teste. */
 function setup() {
@@ -87,5 +94,24 @@ describe('invalidateDomains', () => {
     // e o próximo evento volta a refazer na hora
     invalidateDomains(client, ['publications']);
     expect(spy).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('comment.updated', () => {
+  it('refaz o domínio comments (lista, contagem do selo e preferências) e mais nada', () => {
+    expect(REALTIME_INVALIDATIONS['comment.updated']).toEqual(['comments']);
+    expect(REALTIME_EVENT_TYPES).toContain('comment.updated');
+    for (const key of [queryKeys.comments.list(), queryKeys.comments.summary(), queryKeys.comments.settings()]) {
+      expect(key[0]).toBe('comments');
+    }
+
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.comments.summary(), { pending: 1 });
+    client.setQueryData(queryKeys.comments.list({ page: 1 }), { items: [] });
+    client.setQueryData(queryKeys.publications.list(), { items: [] });
+    invalidateDomains(client, REALTIME_INVALIDATIONS['comment.updated']);
+    expect(client.getQueryState(queryKeys.comments.summary())?.isInvalidated).toBe(true);
+    expect(client.getQueryState(queryKeys.comments.list({ page: 1 }))?.isInvalidated).toBe(true);
+    expect(client.getQueryState(queryKeys.publications.list())?.isInvalidated).toBe(false);
   });
 });

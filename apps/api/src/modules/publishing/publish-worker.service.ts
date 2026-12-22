@@ -29,7 +29,7 @@ import { isScopeMissing, missingPublishScopeError } from '../../providers/publis
 import { ConsumerRegistry } from '../../worker/consumer-registry.js';
 import { type AuditEntry, AuditService } from '../audit/audit.service.js';
 import { ProfileCredentialsService } from '../connections/profile-credentials.service.js';
-import { MediaAccess } from '../media/media-access.js';
+import { MediaAccess, MediaPurgedError } from '../media/media-access.js';
 import { PublicationStateService } from '../publications/publication-state.service.js';
 import { PublishLimitsService } from './publish-limits.service.js';
 import { PublishingTuning } from './publishing.tuning.js';
@@ -89,6 +89,8 @@ const targetSelect = {
   attempts: true,
   platformState: true,
   options: true,
+  textTitle: true,
+  textBody: true,
   publication: { select: { mediaAssetId: true } },
   profile: { select: { name: true, enabled: true, socialAccountId: true, removedAt: true } },
 } as const satisfies Prisma.PublicationTargetSelect;
@@ -150,7 +152,8 @@ class Run {
  *     publicam a mesma entrega ao mesmo tempo.
  *  2. ASSUME: QUEUED → PUBLISHING por UPDATE condicional (e só de área ativa). Não alterou linha? A mensagem é
  *     repetida ou atrasada e é ignorada. O prazo (`dueAt`) é renovado a cada batida enquanto o envio anda.
- *  3. CONFERE antes de chamar a rede: perfil conectado e ligado, texto do destino, opções efetivas, vídeo,
+ *  3. CONFERE antes de chamar a rede: perfil conectado e ligado, texto (o próprio da entrega, quando há; senão
+ *     o do destino), opções efetivas, vídeo,
  *     adaptador, credenciais e limites da plataforma. O que não passa termina em FAILED com o motivo em pt-BR
  *     (ou WAITING_LIMIT, com a hora da liberação).
  *  4. CHAMA o adaptador, que grava o próprio estado na hora (`saveState` → `platformState`). O estado NUNCA é
@@ -162,6 +165,14 @@ class Run {
  * gravar fica com o prazo correndo para o agendador recolocar. Nada vai para a fila morta por erro tratado.
  * Sem post duplicado: estado gravado na hora + estado nunca apagado + trava por entrega.
  */
+/** Código da falha de entrega cujo vídeo teve o arquivo removido para liberar espaço (decisão P6). */
+export const MEDIA_PURGED_CODE = 'MEDIA_PURGED';
+const MEDIA_PURGED_FAILURE = {
+  kind: 'CONTENT',
+  code: MEDIA_PURGED_CODE,
+  message: 'O arquivo deste vídeo foi removido para liberar espaço; envie o vídeo de novo para publicar.',
+} as const;
+
 @Injectable()
 export class PublishWorkerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PublishWorkerService.name);
@@ -298,13 +309,20 @@ export class PublishWorkerService implements OnModuleInit, OnModuleDestroy {
       });
     }
 
-    // 2) Texto do destino e opções efetivas (as do destino com as do perfil por cima).
-    const text = await this.prisma.publicationText.findUnique({
+    // 2) Texto e opções efetivas (as do destino com as do perfil por cima). TEXTO PRÓPRIO DA ENTREGA (decisão P2,
+    //    variação por perfil): com `textBody` preenchido, `{ textTitle, textBody }` substitui POR INTEIRO o texto
+    //    do destino — inclusive a legenda sugerida do rascunho do TikTok. As opções continuam vindo do
+    //    PublicationText e da entrega.
+    const destinationText = await this.prisma.publicationText.findUnique({
       where: {
         publicationId_destination: { publicationId: target.publicationId, destination: target.destination },
       },
       select: { title: true, body: true, options: true },
     });
+    const text =
+      target.textBody !== null
+        ? { title: target.textTitle, body: target.textBody, options: destinationText?.options ?? null }
+        : destinationText;
     if (!text) {
       return this.fail(run, target, {
         kind: 'CONTENT',
@@ -329,6 +347,10 @@ export class PublishWorkerService implements OnModuleInit, OnModuleDestroy {
     // 3) Vídeo.
     const media = await this.media.forPublishing(target.publication.mediaAssetId);
     if (!media) {
+      // Arquivo removido para liberar espaço (decisão P6): motivo próprio, sem nova tentativa.
+      if ((await this.media.unavailableReason(target.publication.mediaAssetId)) === 'PURGED') {
+        return this.fail(run, target, MEDIA_PURGED_FAILURE);
+      }
       return this.fail(run, target, {
         kind: 'CONTENT',
         code: 'MEDIA_UNAVAILABLE',
@@ -384,6 +406,10 @@ export class PublishWorkerService implements OnModuleInit, OnModuleDestroy {
             code: 'CALL_TIMEOUT',
             message: `O envio para o ${label} demorou demais e foi interrompido.`,
           });
+        }
+        // O arquivo foi removido com o envio em andamento: não adianta tentar de novo.
+        if (await this.mediaWasPurged(error, target.publication.mediaAssetId)) {
+          return this.fail(run, target, MEDIA_PURGED_FAILURE);
         }
         if (isScopeMissing(error)) {
           await this.reportScopeMissing(run, target, error);
@@ -775,6 +801,24 @@ export class PublishWorkerService implements OnModuleInit, OnModuleDestroy {
     if (!changed) return 'lost';
     run.state = state;
     return 'pending';
+  }
+
+  /**
+   * O envio falhou porque o arquivo do vídeo foi removido? Vale o erro do acesso à mídia (mesmo embrulhado pelo
+   * adaptador, em `cause`) e, na dúvida, o que o banco diz agora.
+   */
+  private async mediaWasPurged(error: unknown, mediaAssetId: string): Promise<boolean> {
+    for (let current: unknown = error, depth = 0; current && depth < 5; depth += 1) {
+      if (current instanceof MediaPurgedError) return true;
+      if (typeof current !== 'object') break;
+      if ((current as { code?: unknown }).code === MEDIA_PURGED_CODE) return true;
+      current = (current as { cause?: unknown }).cause;
+    }
+    try {
+      return (await this.media.unavailableReason(mediaAssetId)) === 'PURGED';
+    } catch {
+      return false;
+    }
   }
 
   /** Classifica a falha: é o TIPO do erro que decide o que acontece com a entrega. */

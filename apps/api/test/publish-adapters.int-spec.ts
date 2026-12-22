@@ -186,10 +186,82 @@ describe('adaptadores de publicação com fetch real (servidor local)', () => {
       for (const request of received)
         expect(`${request.path}?${request.query.toString()}`).not.toContain(TEST_TOKEN);
 
+      // O servidor local não devolve `permalink_url`: vale o endereço canônico do Reel.
       expect(await delivery.call(adapter())).toEqual({
         status: 'published',
         externalId: VIDEO_ID,
-        permalink: null,
+        permalink: `https://www.facebook.com/reel/${VIDEO_ID}`,
+      });
+    });
+
+    it('vídeo com mais de 90 s: vídeo comum da Página, em partes multipart, com o link da API', async () => {
+      const VIDEOS = `POST /v27.0/${PAGE_ID}/videos`;
+      const PART = MB;
+      let ready = false;
+      respond = (request) => {
+        if (request.route === VIDEOS) {
+          const type = request.headers['content-type'] ?? '';
+          if (type.startsWith('multipart/form-data')) {
+            const text = request.body.toString('latin1');
+            const start = Number(/name="start_offset"\r\n\r\n(\d+)/.exec(text)?.[1]);
+            const next = Math.min(SIZE, start + PART);
+            return { json: { start_offset: String(next), end_offset: String(Math.min(SIZE, next + PART)) } };
+          }
+          const form = new URLSearchParams(request.body.toString('utf8'));
+          if (form.get('upload_phase') === 'start') {
+            return {
+              json: { video_id: VIDEO_ID, upload_session_id: 'sessao-1', start_offset: '0', end_offset: String(PART) },
+            };
+          }
+          ready = true;
+          return { json: { success: true } };
+        }
+        if (request.route === STATUS) {
+          return request.query.get('fields') === 'permalink_url'
+            ? { json: { permalink_url: `/pagina/videos/${VIDEO_ID}/`, id: VIDEO_ID } }
+            : { json: { status: { video_status: ready ? 'ready' : 'processing' } } };
+        }
+        return { status: 500 };
+      };
+
+      const delivery = new PublishSession({
+        destination: 'FACEBOOK_REELS',
+        credentials: { profileExternalId: PAGE_ID },
+        media: fakeMedia({ sizeBytes: SIZE, durationMs: 5 * 60_000 }),
+        text: { title: null, body: 'Descrição do vídeo longo' },
+      });
+      expect(await delivery.call(adapter())).toMatchObject({ status: 'pending' });
+      // início + 4 partes (3 MB e a sobra) + conclusão
+      expect(routes()).toEqual([VIDEOS, VIDEOS, VIDEOS, VIDEOS, VIDEOS, VIDEOS]);
+
+      const parts = received.slice(1, 5);
+      let offset = 0;
+      for (const part of parts) {
+        expect(part.headers['content-type']).toMatch(/^multipart\/form-data; boundary=/);
+        const text = part.body.toString('latin1');
+        expect(text).toContain('name="upload_phase"\r\n\r\ntransfer');
+        expect(text).toContain('name="upload_session_id"\r\n\r\nsessao-1');
+        expect(text).toContain(`name="start_offset"\r\n\r\n${offset}`);
+        expect(text).toContain('name="video_file_chunk"; filename="video.mp4"');
+        const end = Math.min(SIZE, offset + PART) - 1;
+        // Os bytes exatos da parte estão dentro do corpo multipart.
+        expect(part.body.includes(fakeBytes(offset, end))).toBe(true);
+        offset = end + 1;
+      }
+      expect(offset).toBe(SIZE);
+      const finish = new URLSearchParams(received[5]!.body.toString('utf8'));
+      expect(Object.fromEntries(finish)).toMatchObject({
+        upload_phase: 'finish',
+        upload_session_id: 'sessao-1',
+        description: 'Descrição do vídeo longo',
+      });
+      for (const request of received)
+        expect(`${request.path}?${request.query.toString()}`).not.toContain(TEST_TOKEN);
+
+      expect(await delivery.call(adapter())).toEqual({
+        status: 'published',
+        externalId: VIDEO_ID,
+        permalink: `https://www.facebook.com/pagina/videos/${VIDEO_ID}/`,
       });
     });
 

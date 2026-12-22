@@ -1,6 +1,7 @@
 import type { Network } from '@polvo/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AmqpPublishError, AmqpService } from '../src/infra/amqp/amqp.service.js';
+import { MediaPurgedError } from '../src/modules/media/media-access.js';
 import { PUBLISH_QUEUE_BY_NETWORK, PUBLISH_QUEUES } from '../src/infra/amqp/topology.js';
 import {
   AUDIT_TARGET_FAILED,
@@ -179,6 +180,57 @@ describe('envio das publicações (agendador e consumidores)', () => {
     ]) {
       expect(dump).not.toContain(secret);
     }
+  });
+
+  it('texto próprio da entrega (variação por perfil) substitui por inteiro o texto do destino', async () => {
+    const youtube = await connect('YOUTUBE');
+    const first = await connect('TIKTOK');
+    const second = await connect('TIKTOK');
+    for (const profile of [youtube.profile, first.profile, second.profile]) {
+      ctx.adapters.always(profile.externalId, publishedOutcome());
+    }
+    // Nasce com o horário no futuro para os textos próprios serem gravados antes de o agendador pegar.
+    const { publication, targets } = await publish(
+      [
+        { profile: youtube.profile, destination: 'YOUTUBE_SHORTS', options: { privacyStatus: 'unlisted' } },
+        { profile: first.profile },
+        { profile: second.profile },
+      ],
+      { mode: 'SCHEDULED', scheduledAt: inMinutes(60) },
+    );
+    const [onYoutube, withOwnText] = targets;
+    await ctx.prisma.publicationTarget.update({
+      where: { id: onYoutube!.id },
+      data: { textTitle: 'Título só deste canal', textBody: 'Descrição só deste canal' },
+    });
+    await ctx.prisma.publicationTarget.update({
+      where: { id: withOwnText!.id },
+      data: { textBody: 'Legenda sugerida só deste perfil #variação' },
+    });
+    await ctx.prisma.publicationTarget.updateMany({
+      where: { publicationId: publication.id },
+      data: { dueAt: new Date() },
+    });
+    await waitForPublication(ctx, publication.id, 'PUBLISHED');
+
+    const callOf = (externalId: string) =>
+      ctx.adapters.calls.find((call) => call.profileExternalId === externalId);
+    // YouTube: título e descrição próprios; as opções continuam vindo do destino e da entrega.
+    expect(callOf(youtube.profile.externalId)?.text).toEqual({
+      title: 'Título só deste canal',
+      body: 'Descrição só deste canal',
+    });
+    expect(callOf(youtube.profile.externalId)?.options).toMatchObject({ privacyStatus: 'unlisted' });
+    // TikTok (rascunho): a legenda sugerida também é a da entrega; sem título próprio, o título é nulo.
+    expect(callOf(first.profile.externalId)?.text).toEqual({
+      title: null,
+      body: 'Legenda sugerida só deste perfil #variação',
+    });
+    // Entrega sem texto próprio: vale o texto do destino.
+    expect(callOf(second.profile.externalId)?.text).toEqual({
+      title: null,
+      body: 'Legenda de teste para TIKTOK_VIDEO #polvo',
+    });
   });
 
   it('agendada só sai no horário', async () => {
@@ -610,6 +662,57 @@ describe('envio das publicações (agendador e consumidores)', () => {
     }
     const final = await waitForPublication(ctx, publication.id, 'FAILED');
     expect(final.targetsFailed).toBe(3);
+  });
+
+  it('vídeo com o arquivo removido para liberar espaço (P6): erro de conteúdo próprio, sem nova tentativa', async () => {
+    const message = 'O arquivo deste vídeo foi removido para liberar espaço; envie o vídeo de novo para publicar.';
+    const purge = (id: string) =>
+      ctx.prisma.mediaAsset.update({ where: { id }, data: { purgedAt: new Date() } });
+    const newMedia = async () =>
+      (await createPublishMedia(ctx, { workspaceId, uploadedById: userId, content: VIDEO })).id;
+
+    // 1) Removido antes do envio: a rede nem é chamada.
+    const before = await connect('INSTAGRAM');
+    const purgedId = await newMedia();
+    await purge(purgedId);
+    const first = await publish([{ profile: before.profile }], { mediaAssetId: purgedId });
+    expect(await waitForTarget(ctx, first.targets[0]!.id, 'FAILED')).toMatchObject({
+      errorKind: 'CONTENT',
+      errorCode: 'MEDIA_PURGED',
+      errorMessage: message,
+      attempts: 0,
+    });
+    expect(ctx.adapters.callsFor(before.profile.externalId)).toHaveLength(0);
+
+    // 2) Removido com o envio em andamento: o erro do acesso à mídia encerra a entrega na primeira tentativa.
+    const during = await connect('TIKTOK');
+    const duringId = await newMedia();
+    ctx.adapters.always(during.profile.externalId, async () => {
+      await purge(duringId);
+      throw new MediaPurgedError(duringId);
+    });
+    const second = await publish([{ profile: during.profile }], { mediaAssetId: duringId });
+    expect(await waitForTarget(ctx, second.targets[0]!.id, 'FAILED')).toMatchObject({
+      errorKind: 'CONTENT',
+      errorCode: 'MEDIA_PURGED',
+      errorMessage: message,
+    });
+    expect(ctx.adapters.callsFor(during.profile.externalId)).toHaveLength(1);
+
+    // 3) O adaptador transformou a leitura interrompida em falha passageira: o banco desfaz a dúvida.
+    const wrapped = await connect('YOUTUBE');
+    const wrappedId = await newMedia();
+    ctx.adapters.always(wrapped.profile.externalId, async () => {
+      await purge(wrappedId);
+      throw new ProviderError('TRANSIENT', 'A leitura do vídeo foi interrompida.', { code: 'STREAM_ERROR' });
+    });
+    const third = await publish([{ profile: wrapped.profile }], { mediaAssetId: wrappedId });
+    expect(await waitForTarget(ctx, third.targets[0]!.id, 'FAILED')).toMatchObject({
+      errorKind: 'CONTENT',
+      errorCode: 'MEDIA_PURGED',
+    });
+    expect(ctx.adapters.callsFor(wrapped.profile.externalId)).toHaveLength(1);
+    await waitForPublication(ctx, third.publication.id, 'FAILED');
   });
 
   it('conferências antes de chamar a rede: vídeo indisponível, texto ausente, opções inválidas e destino sem adaptador', async () => {

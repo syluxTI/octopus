@@ -9,6 +9,7 @@ import {
   BATCH_ID,
   FANPAGE_1,
   INSTAGRAM_AURORA,
+  INSTAGRAM_CENTRO,
   mediaFixture,
   mediaId,
   publicationDetailFixture,
@@ -150,6 +151,9 @@ describe('Publicar — um clique', () => {
         { profileId: YOUTUBE_AURORA, destination: 'YOUTUBE_VIDEO' },
       ],
       mode: 'NOW',
+      // Opções do envio (P2): desligadas por padrão.
+      varyTextPerProfile: false,
+      staggerMinutes: 0,
     });
     expect(await screen.findByText('Publicação criada')).toBeInTheDocument();
 
@@ -309,6 +313,119 @@ describe('Publicar — um clique', () => {
   });
 });
 
+describe('Publicar — opções do envio (P2)', () => {
+  const options = () => within(when().getByRole('region', { name: 'Opções do envio' }));
+  const varySwitch = () => options().getByRole('switch', { name: 'Texto diferente em cada perfil' });
+  const stagger = (name: string) =>
+    within(options().getByRole('radiogroup', { name: 'Intervalo entre perfis da mesma rede' })).getByRole('radio', { name });
+  const preview = () => when().getByRole('region', { name: 'Opções do envio' }).querySelector('[data-part="stagger-preview"]');
+  const TWO_INSTAGRAM: TargetRef[] = [
+    INSTAGRAM,
+    { profileId: INSTAGRAM_CENTRO, destination: 'INSTAGRAM_REELS' },
+    { profileId: FANPAGE_1, destination: 'FACEBOOK_REELS' },
+  ];
+
+  it('nascem desligadas e vão assim no pedido', async () => {
+    const user = setupUser();
+    seedReady();
+    const { app, state } = await openPublish();
+
+    expect(varySwitch()).not.toBeChecked();
+    // A configuração do servidor (IA ligada) chega depois da primeira pintura.
+    await waitFor(() => expect(varySwitch()).toBeEnabled());
+    expect(varySwitch()).toHaveAccessibleDescription('A IA reescreve o texto de cada rede para cada perfil, mantendo a mensagem.');
+    expect(stagger('Todos ao mesmo tempo')).toBeChecked();
+    expect(preview()).toHaveTextContent('Todos os perfis saem ao mesmo tempo.');
+    expect(publishBar().querySelector('[data-part="options"]')).not.toBeInTheDocument();
+
+    await user.click(publishButton());
+    await waitFor(() => expect(where(app)).toBe(publishBatchPath(BATCH_ID)));
+    expect(state.rawPublishCalls[0]).toMatchObject({ varyTextPerProfile: false, staggerMinutes: 0 });
+  });
+
+  it('liga a variação e o intervalo, mostra a previsão pela rede com mais perfis, guarda no rascunho e envia', async () => {
+    const user = setupUser();
+    const store = seedReady(TWO_INSTAGRAM);
+    const { app, state } = await openPublish();
+
+    await user.click(varySwitch());
+    expect(varySwitch()).toBeChecked();
+    await user.click(stagger('5 min'));
+    expect(stagger('5 min')).toBeChecked();
+    expect(preview()).toHaveTextContent(
+      'Perfis da mesma rede saem a cada 5 minutos. O último perfil de Instagram sai cerca de 5 minutos depois do primeiro.',
+    );
+    expect(publishBar().querySelector('[data-part="options"]')).toHaveTextContent(
+      'Texto diferente em cada perfil, pela IA. O último perfil de Instagram sai cerca de 5 minutos depois do primeiro.',
+    );
+    expect(store.getState()).toMatchObject({ varyTextPerProfile: true, staggerMinutes: 5 });
+
+    // Um perfil só por rede: o intervalo não muda nada, e a tela diz isso.
+    await user.click(profileBox('Instagram', 'Loja Centro'));
+    expect(preview()).toHaveTextContent('Só faz diferença com mais de um perfil marcado na mesma rede.');
+    await user.click(profileBox('Instagram', 'Loja Centro'));
+
+    // Sair da aba e voltar preserva as duas escolhas.
+    await act(() => app.router.navigate('/conexoes'));
+    await screen.findByRole('heading', { level: 1, name: 'Conexões' }, { timeout: 4000 });
+    await act(() => app.router.navigate('/publicar'));
+    await screen.findByRole('heading', { level: 1, name: 'Publicar' });
+    expect(varySwitch()).toBeChecked();
+    expect(stagger('5 min')).toBeChecked();
+
+    await user.click(publishButton());
+    await waitFor(() => expect(where(app)).toBe(publishBatchPath(BATCH_ID)));
+    expect(createPublicationsRequestSchema.safeParse(state.rawPublishCalls[0]).success).toBe(true);
+    expect(state.publishCalls[0]).toMatchObject({ mode: 'NOW', varyTextPerProfile: true, staggerMinutes: 5 });
+    // Publicado: o rascunho novo começa com as opções desligadas.
+    expect(draftStore().getState()).toMatchObject({ varyTextPerProfile: false, staggerMinutes: 0 });
+  });
+
+  it('sem IA no servidor, a variação fica desabilitada com o motivo e nunca é pedida', async () => {
+    const user = setupUser();
+    // Rascunho antigo, de quando a IA existia.
+    seedReady().setPublishOptions({ varyTextPerProfile: true });
+    const { app, state } = await openPublish({ config: { aiEnabled: false } });
+
+    await waitFor(() => expect(varySwitch()).toBeDisabled());
+    expect(varySwitch()).not.toBeChecked();
+    expect(varySwitch()).toHaveAccessibleDescription(
+      'A IA reescreve o texto de cada rede para cada perfil, mantendo a mensagem. Precisa da IA, que não está configurada neste servidor.',
+    );
+    // O intervalo não depende da IA.
+    await user.click(stagger('30 min'));
+
+    await user.click(publishButton());
+    await waitFor(() => expect(where(app)).toBe(publishBatchPath(BATCH_ID)));
+    expect(state.publishCalls[0]).toMatchObject({ varyTextPerProfile: false, staggerMinutes: 30 });
+  });
+
+  it.each([
+    [409, 'PROVIDER_NOT_CONFIGURED', 'A IA não está configurada'],
+    [503, 'AI_UNAVAILABLE', 'A IA não respondeu'],
+  ] as const)('recusa %i %s: explica, mantém o rascunho e oferece publicar sem a variação', async (status, code, title) => {
+    const user = setupUser();
+    seedReady(TWO_INSTAGRAM).setPublishOptions({ varyTextPerProfile: true, staggerMinutes: 2 });
+    const replies = [apiError(status, code, 'A IA não pôde escrever os textos.')];
+    const { app, state } = await openPublish({ onPublish: () => replies.shift() });
+
+    await user.click(publishButton());
+    const alert = (await when().findByText(title)).closest('[role="alert"]') as HTMLElement;
+    expect(alert).toHaveTextContent('Nada foi publicado');
+    expect(alert).toHaveTextContent('Você também pode publicar sem a variação: todos os perfis de uma rede saem com o mesmo texto.');
+    expect(screen.getByRole('heading', { level: 2, name: /Quando$/ })).toHaveFocus();
+    expect(where(app)).toBe('/publicar');
+    expect(videoTile('lancamento.mp4')).toHaveAttribute('data-status', 'ready');
+    expect(state.publishCalls[0]).toMatchObject({ varyTextPerProfile: true, staggerMinutes: 2 });
+
+    await user.click(within(alert).getByRole('button', { name: 'Publicar sem a variação' }));
+    await waitFor(() => expect(where(app)).toBe(publishBatchPath(BATCH_ID)));
+    expect(state.publishCalls).toHaveLength(2);
+    // Só a variação sai; o intervalo escolhido continua.
+    expect(state.publishCalls[1]).toMatchObject({ varyTextPerProfile: false, staggerMinutes: 2 });
+  });
+});
+
 describe('Publicar — reutilizar (?reutilizar=<id>)', () => {
   it('abre com o vídeo e o texto-base da publicação escolhida', async () => {
     const publication = publicationDetailFixture();
@@ -334,6 +451,33 @@ describe('Publicar — reutilizar (?reutilizar=<id>)', () => {
     expect(within(step('Texto')).getByRole('textbox', { name: /^Texto-base/ })).toHaveValue(publication.baseText);
     expect(within(step('Vídeos')).queryByRole('list', { name: 'Vídeos do lote' })).not.toBeInTheDocument();
     await waitFor(() => expect(where(app)).toBe('/publicar'));
+  });
+
+  it('vídeo com o arquivo removido para liberar espaço (P6): não entra no lote; traz o texto-base e diz o motivo', async () => {
+    const base = publicationDetailFixture();
+    const publication = publicationDetailFixture({ media: { ...base.media, purgedAt: '2026-12-01T03:00:00.000Z' } });
+    const { app } = await openPublish({
+      route: `/publicar?reutilizar=${publication.id}`,
+      publications: [publication],
+      library: [mediaFixture({ purgedAt: '2026-12-01T03:00:00.000Z' })],
+    });
+
+    expect(await screen.findByText('O arquivo do vídeo desta publicação foi removido para liberar espaço')).toBeInTheDocument();
+    expect(within(step('Texto')).getByRole('textbox', { name: /^Texto-base/ })).toHaveValue(publication.baseText);
+    expect(draftStore().getState().videos).toHaveLength(0);
+    await waitFor(() => expect(where(app)).toBe('/publicar'));
+  });
+
+  it('a publicação não diz, mas o vídeo já teve o arquivo removido (leitura do vídeo): mesmo aviso', async () => {
+    const publication = publicationDetailFixture();
+    await openPublish({
+      route: `/publicar?reutilizar=${publication.id}`,
+      publications: [publication],
+      library: [mediaFixture({ purgedAt: '2026-12-01T03:00:00.000Z' })],
+    });
+
+    expect(await screen.findByText('O arquivo do vídeo desta publicação foi removido para liberar espaço')).toBeInTheDocument();
+    expect(draftStore().getState().videos).toHaveLength(0);
   });
 
   it('publicação inexistente ou endereço inválido: explica e deixa seguir sem reutilizar', async () => {

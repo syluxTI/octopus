@@ -4,6 +4,7 @@ import { AppShell } from './AppShell';
 import { ErrorPage, NotFoundPage } from './ErrorPage';
 import { BootScreen, RequireAdmin, RequireDevOrAdmin, RequireSession } from './guards';
 import { HOME_PATH, PUBLISH_BATCH_ROUTE } from './paths';
+import { PublicLinksFrame } from './PublicLinksFrame';
 import { RootLayout } from './RootLayout';
 
 type PageModule = { default: ComponentType };
@@ -28,7 +29,15 @@ export const appRoutes: RouteObject[] = [
       { index: true, element: <Navigate to={HOME_PATH} replace /> },
 
       // ── pública ──
-      { path: 'login', ...page(() => import('@/features/auth/pages/LoginPage')) },
+      // O login ganha o rodapé com os links das páginas públicas.
+      {
+        element: <PublicLinksFrame />,
+        children: [{ path: 'login', ...page(() => import('@/features/auth/pages/LoginPage')) }],
+      },
+      // Exigidas pelas plataformas para aprovar os aplicativos: sem sessão, sem guarda e sem redirecionamento.
+      { path: 'privacidade', ...page(() => import('@/features/legal/pages/PrivacyPage')) },
+      { path: 'termos', ...page(() => import('@/features/legal/pages/TermsPage')) },
+      { path: 'exclusao-de-dados', ...page(() => import('@/features/legal/pages/DataDeletionPage')) },
 
       // ── autenticada, fora da casca: troca de senha obrigatória ──
       {
@@ -38,7 +47,7 @@ export const appRoutes: RouteObject[] = [
         ],
       },
 
-      // ── casca com as cinco abas ──
+      // ── casca com as abas ──
       {
         element: <RequireSession />,
         children: [
@@ -50,6 +59,7 @@ export const appRoutes: RouteObject[] = [
               { path: PUBLISH_BATCH_ROUTE, ...page(() => import('@/features/publications/pages/BatchPage')) },
               { path: 'conexoes', ...page(() => import('@/features/connections/pages/ConnectionsPage')) },
               { path: 'biblioteca', ...page(() => import('@/features/library/pages/LibraryPage')) },
+              { path: 'comentarios', ...page(() => import('@/features/comments/pages/CommentsPage')) },
               {
                 path: 'configuracoes',
                 ...page(() => import('@/features/settings/pages/SettingsLayout')),

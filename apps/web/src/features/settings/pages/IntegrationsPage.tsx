@@ -3,6 +3,7 @@ import { Card, CardHeader, InlineAlert, Skeleton } from '@/design-system';
 import { errorMessage } from '@/lib/api';
 import { AiIntegrationCard } from '../components/AiIntegrationCard';
 import { NetworkIntegrationCard } from '../components/NetworkIntegrationCard';
+import { StorageCard } from '../components/StorageCard';
 import { useIntegrations } from '../queries';
 
 /** Esqueleto de um cartão enquanto GET /integrations não responde. */
@@ -48,6 +49,8 @@ export default function IntegrationsPage() {
           <li>Ao salvar, a mudança passa a valer em poucos segundos, sem reiniciar nada.</li>
         </ul>
       </Card>
+
+      <StorageCard />
 
       {data?.simulation ? (
         <InlineAlert tone="info" title="Redes em simulação neste servidor">

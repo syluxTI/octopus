@@ -9,13 +9,34 @@ export interface CopyCaptionButtonProps {
   caption: string;
   /** Nome do perfil, para o rótulo acessível do botão. */
   profileName: string;
+  /**
+   * tiktok (padrão) = legenda sugerida do rascunho do TikTok; own-text = texto próprio do perfil em outra rede
+   * (variação por perfil): muda só o rótulo e a mensagem.
+   */
+  kind?: 'tiktok' | 'own-text';
 }
+
+const COPY = {
+  tiktok: {
+    label: 'Copiar legenda',
+    aria: (profileName: string) => `Copiar legenda sugerida para ${profileName} no TikTok`,
+    copied: 'Legenda copiada. Cole no app do TikTok ao concluir o post.',
+    failed: 'Não foi possível copiar sozinho: a legenda está selecionada abaixo para você copiar.',
+  },
+  'own-text': {
+    label: 'Copiar texto',
+    aria: (profileName: string) => `Copiar o texto próprio de ${profileName}`,
+    copied: 'Texto copiado.',
+    failed: 'Não foi possível copiar sozinho: o texto está selecionado abaixo para você copiar.',
+  },
+} as const;
 
 /**
  * "Copiar legenda" de uma entrega que ficou como rascunho no TikTok (D15). O resultado é dito em texto e
  * anunciado (aria-live): copiou, ou o navegador não deixou e a legenda aparece selecionada para copiar à mão.
  */
-export function CopyCaptionButton({ caption, profileName }: CopyCaptionButtonProps) {
+export function CopyCaptionButton({ caption, profileName, kind = 'tiktok' }: CopyCaptionButtonProps) {
+  const copyText = COPY[kind];
   const [result, setResult] = useState<'copied' | 'failed' | null>(null);
   const fallbackRef = useRef<HTMLParagraphElement>(null);
 
@@ -51,17 +72,13 @@ export function CopyCaptionButton({ caption, profileName }: CopyCaptionButtonPro
         size="sm"
         variant="secondary"
         leftIcon={result === 'copied' ? <Check /> : <Copy />}
-        aria-label={`Copiar legenda sugerida para ${profileName} no TikTok`}
+        aria-label={copyText.aria(profileName)}
         onClick={() => void copy()}
       >
-        Copiar legenda
+        {copyText.label}
       </Button>
       <p role="status" aria-live="polite" className="micro-meta text-fg-secondary">
-        {result === 'copied'
-          ? 'Legenda copiada. Cole no app do TikTok ao concluir o post.'
-          : result === 'failed'
-            ? 'Não foi possível copiar sozinho: a legenda está selecionada abaixo para você copiar.'
-            : ''}
+        {result === 'copied' ? copyText.copied : result === 'failed' ? copyText.failed : ''}
       </p>
       {result === 'failed' ? (
         <p

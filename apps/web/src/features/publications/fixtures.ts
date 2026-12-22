@@ -165,8 +165,8 @@ export function everySituationTargets(): PublicationTarget[] {
       index: 5,
       destination: 'YOUTUBE_VIDEO',
       status: 'SKIPPED',
-      skippedReason: 'Vídeo com duração de Short: enviado só como Shorts neste canal.',
-      // mesmo canal da entrega de Shorts
+      skippedReason: 'Entrega dispensada antes do envio.',
+      // mesmo canal da entrega de Shorts (YouTube + Shorts são dois envios; esta foi dispensada por outro motivo)
       profile: { id: profileId(4), name: 'Canal Aurora', username: '@canalaurora' },
     }),
     targetFixture({

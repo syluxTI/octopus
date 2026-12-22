@@ -184,7 +184,10 @@ export class MediaUploadService {
       });
     // Quando o navegador informa o tamanho, recusa antes de ler (e sem trocar uma parte boa por uma vazia).
     const declared = Number(request.headers['content-length']);
-    if (Number.isFinite(declared) && declared > limit) throw tooLarge();
+    if (Number.isFinite(declared) && declared > limit) {
+      await discardBody(request, this.config.env.MEDIA_PART_BYTES * 2);
+      throw tooLarge();
+    }
     if (declared === 0) {
       throw new AppException('VALIDATION_ERROR', 422, `A parte ${partNumber} chegou vazia.`);
     }
@@ -496,6 +499,39 @@ async function* limitedBody(
     if (counter.received > limit) throw new PartTooLargeError();
     yield buffer;
   }
+}
+
+/**
+ * Lê e descarta o corpo de uma requisição que será recusada, até `maxBytes` ou 10 s. Responder com o cliente
+ * ainda enviando faz a conexão ser derrubada antes de ele ler a resposta (no Windows, sempre; atrás de alguns
+ * proxies, às vezes) — e o navegador mostraria "falha de rede" no lugar do motivo da recusa. Corpo maior que o
+ * teto não é lido até o fim: aí a conexão cai mesmo.
+ */
+async function discardBody(request: Request, maxBytes: number): Promise<void> {
+  if (request.readableEnded || request.destroyed) return;
+  await new Promise<void>((resolve) => {
+    let received = 0;
+    const finish = (): void => {
+      clearTimeout(timer);
+      request.off('data', onData);
+      request.off('end', finish);
+      request.off('error', finish);
+      request.off('close', finish);
+      resolve();
+    };
+    const onData = (chunk: Buffer): void => {
+      received += chunk.length;
+      if (received > maxBytes) {
+        request.pause();
+        finish();
+      }
+    };
+    const timer = setTimeout(finish, 10_000);
+    request.on('data', onData);
+    request.once('end', finish);
+    request.once('error', finish);
+    request.once('close', finish);
+  });
 }
 
 function isMediaExtension(extension: string): extension is MediaExtension {

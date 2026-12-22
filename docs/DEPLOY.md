@@ -187,6 +187,9 @@ gravou). Por isso eles ficam em *Shared Variables* do projeto, e o arquivo só a
 | `APP_URL` | `https://<seu domínio>` — sem barra no fim; exatamente o endereço que as pessoas abrem |
 | `APP_SECRET` | `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 | `TOKEN_ENCRYPTION_KEYS` | `node -e "console.log('k1:' + require('crypto').randomBytes(32).toString('base64'))"` |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | As credenciais do armazenamento dos vídeos (seção 6). Desde 22/12/2026 o arquivo não cria mais o bucket do Railway: aponta para estas variáveis, para permitir um armazenamento externo gratuito |
+| `LEGAL_COMPANY_NAME` | Quem opera o serviço; aparece nas páginas públicas `/privacidade`, `/termos` e `/exclusao-de-dados` |
+| `LEGAL_CONTACT_EMAIL` | E-mail público de contato para privacidade e exclusão de dados |
 
 **As chaves dos aplicativos das redes e da IA não entram aqui.** Depois do primeiro acesso, o Admin as grava pela
 tela, em **Configurações → Integrações** (4.7): aplicativo do Facebook, do Instagram, do TikTok, cliente OAuth do
@@ -440,6 +443,22 @@ log o código e o `state` do login das redes, o token CSRF, os cookies e o ender
 - **Instagram:** a rede *busca* o vídeo em um endereço público. O POLVO entrega um endereço assinado e temporário
   (1 hora) do bucket. Com armazenamento local a entrega falha com a explicação. Detalhes em `docs/integracoes.md` §1.2.
 
+**Armazenamento gratuito e retenção (decisão de 22/12/2026).** O `.railway/railway.ts` define
+`STORAGE_QUOTA_BYTES=10000000000` (10 GB, o teto dos planos gratuitos do Backblaze B2 e do Cloudflare R2). Os vídeos
+ficam guardados até o uso passar de 90% do teto; aí o worker remove o **arquivo** dos mais antigos cujas publicações
+já terminaram, até voltar a 75% (`STORAGE_PURGE_*`). Histórico, miniatura e números continuam; o vídeo removido não
+pode ser reproduzido nem reutilizado. O uso aparece para o Admin em Configurações → Integrações.
+
+| Provedor | Gratuito | Observações (documentação lida; **nenhum foi usado de verdade ainda**) |
+|---|---|---|
+| Backblaze B2 | 10 GB; saída gratuita até 3 vezes o armazenado | Cadastro sem cartão, segundo o site. `S3_ENDPOINT=https://s3.<região>.backblazeb2.com`, `S3_REGION=<região>` |
+| Cloudflare R2 | 10 GB; saída gratuita | Exige forma de pagamento cadastrada para ativar. `S3_ENDPOINT=https://<conta>.r2.cloudflarestorage.com`, `S3_REGION=auto` |
+| Bucket do Railway | não (cobrado por uso) | Crie no painel e copie as credenciais para as variáveis compartilhadas |
+
+**CORS automático.** Ao subir, a API confere o CORS do bucket e acrescenta a regra do POLVO (origem `APP_URL`,
+métodos `PUT`, `GET` e `HEAD`). Se o provedor recusar, o log da API traz um aviso com a regra para criar à mão — o
+comando abaixo continua valendo como plano B. Olhe o log da API na primeira subida.
+
 **Bucket privado, endereços assinados.** Nada no bucket é público. O navegador envia cada parte do vídeo direto
 para o bucket por um endereço assinado (o vídeo não passa pela API), e assiste ao vídeo por outro endereço assinado.
 
@@ -507,6 +526,17 @@ mostra o endereço pronto de cada rede, com um botão para copiar:
 | Instagram | `https://<domínio>/api/v1/oauth/instagram/callback` | Aplicativo da Meta, login do Instagram — §1.1 |
 | TikTok | `https://<domínio>/api/v1/oauth/tiktok/callback` | TikTok for Developers, Login Kit — §3.1 |
 | YouTube | `https://<domínio>/api/v1/oauth/youtube/callback` | Google Cloud, cliente OAuth "aplicação web" — §4.1 |
+
+**Aviso do TikTok (webhook).** No aplicativo do TikTok, cadastre também o endereço de avisos
+`https://<domínio>/api/v1/webhooks/tiktok`: é por ele que o POLVO fica sabendo, na hora, que o rascunho virou post
+público. A assinatura de cada aviso é conferida com o segredo do aplicativo gravado em Configurações → Integrações.
+
+**Páginas públicas para os formulários das plataformas:** `https://<domínio>/privacidade`,
+`https://<domínio>/termos` e `https://<domínio>/exclusao-de-dados`.
+
+**Permissões de comentários** a pedir nos aplicativos: `instagram_business_manage_comments` (Instagram),
+`pages_read_user_content` (Facebook) e `https://www.googleapis.com/auth/youtube.force-ssl` (YouTube). Contas
+conectadas antes disso precisam reconectar para usar a aba Comentários.
 
 O que cada rede exige além disso (verificação de domínio, política de privacidade, revisão do aplicativo, contas
 profissionais) está na seção 5 de `docs/integracoes.md`. O endereço precisa bater caractere por caractere com o que

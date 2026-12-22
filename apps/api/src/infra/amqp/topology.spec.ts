@@ -15,9 +15,11 @@ import {
 } from './topology.js';
 
 describe('topologia do RabbitMQ', () => {
-  it('declara as sete filas do planejamento', () => {
+  it('declara as nove filas do planejamento', () => {
     expect([...QUEUE_NAMES].sort()).toEqual(
       [
+        'comentarios.coletar',
+        'comentarios.responder',
         'metricas.coletar',
         'midia.processar',
         'publicar.facebook',
@@ -27,7 +29,7 @@ describe('topologia do RabbitMQ', () => {
         'tokens.renovar',
       ].sort(),
     );
-    expect(new Set(QUEUE_NAMES).size).toBe(7);
+    expect(new Set(QUEUE_NAMES).size).toBe(9);
   });
 
   it('nomes reais levam o prefixo do ambiente; cada fila tem a sua fila morta', () => {
@@ -37,7 +39,7 @@ describe('topologia do RabbitMQ', () => {
     expect(deadQueueName('polvo', QUEUES.MEDIA_PROCESS)).toBe('polvo.midia.processar.morta');
     expect(queueName('test-a', QUEUES.PUBLISH_TIKTOK)).toBe('test-a.publicar.tiktok');
     const all = QUEUE_NAMES.flatMap((queue) => [queueName('p', queue), deadQueueName('p', queue)]);
-    expect(new Set(all).size).toBe(14);
+    expect(new Set(all).size).toBe(18);
   });
 
   it('toda rede tem a sua fila de publicação, sem repetição', () => {

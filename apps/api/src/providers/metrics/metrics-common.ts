@@ -18,7 +18,26 @@ export const MAX_COUNT = 2_147_483_647;
  * sempre; quem não informar recebe o comportamento sem ele. Usos: a simulação calcula a idade do post; o YouTube
  * limita o período pedido à Analytics API.
  */
-export type PostMetricsInput = Parameters<MetricsAdapter['fetchPostMetrics']>[0];
+export type PostMetricsInput = Parameters<MetricsAdapter['fetchPostMetrics']>[0] & {
+  /**
+   * Formato do post quando o destino tem mais de um (Facebook: `reel` ou `video`, gravado pelo adaptador de
+   * publicação em `platformState.format`). A coleta informa quando conhece; sem ele o adaptador descobre sozinho.
+   */
+  format?: string | null;
+};
+
+/**
+ * Capacidade opcional de um adaptador de métricas: obter o link público de um post já publicado. A coleta usa
+ * para preencher o link de entregas que ficaram sem ele (Facebook; ver facebook.metrics.ts).
+ */
+export interface PostPermalinkResolver {
+  fetchPostPermalink(input: PostMetricsInput): Promise<string | null>;
+}
+
+export function asPermalinkResolver(adapter: MetricsAdapter): PostPermalinkResolver | null {
+  const candidate = adapter as MetricsAdapter & Partial<PostPermalinkResolver>;
+  return typeof candidate.fetchPostPermalink === 'function' ? (candidate as PostPermalinkResolver) : null;
+}
 
 export const NO_POST_METRICS: Readonly<PostMetrics> = {
   views: null,

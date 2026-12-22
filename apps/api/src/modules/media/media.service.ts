@@ -25,6 +25,10 @@ import {
 /** Validade do endereço assinado da prévia (armazenamento S3). */
 export const CONTENT_URL_TTL_SECONDS = 600;
 
+/** O arquivo saiu para liberar espaço (decisão P6): o histórico, a miniatura e as métricas continuam. */
+export const MEDIA_PURGED_MESSAGE =
+  'O arquivo deste vídeo foi removido para liberar espaço. O histórico e os resultados continuam disponíveis.';
+
 const IN_USE_MESSAGE = 'Este vídeo já foi usado em uma publicação e não pode ser apagado.';
 
 /** De onde sai o conteúdo do vídeo: endereço assinado do armazenamento ou leitura pela própria API. */
@@ -91,6 +95,7 @@ export class MediaService {
     if (asset.status !== 'READY') {
       throw new AppException('MEDIA_NOT_READY', 409, 'Este vídeo não está disponível para reprodução.');
     }
+    if (asset.purgedAt) throw new AppException('MEDIA_PURGED', 410, MEDIA_PURGED_MESSAGE);
     const { storageKey } = asset;
     const url = await this.storage.getSignedReadUrl(storageKey, CONTENT_URL_TTL_SECONDS);
     if (url) return { kind: 'redirect', url };

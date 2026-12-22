@@ -24,7 +24,7 @@ Estas são as escolhas que fiz onde o material de entrada era ambíguo ou contra
 | D1 | "Back: Nuxt" | O backend é **NestJS 12**. | Nuxt é um framework Vue e não se combina com um front em React. Seus outros projetos com esta mesma lista (React, Prisma, Postgres, Docker/Railway) usam NestJS, inclusive o projeto de onde veio o `acompanhar.sh`. Tratei como troca de nome. **Confirmada por você em 03/12/2026.** |
 | D2 | Perfis "Admin e Cliente" x "um administrador" | Há dois perfis de acesso e os dados são separados por **área de trabalho** (workspace). O Admin gerencia usuários e enxerga todas as áreas; o Cliente só enxerga a própria. | As notas pedem os dois perfis; o documento do gestor descreve um único administrador. Com áreas de trabalho, os dois cenários funcionam: hoje uma área só (a do ClickLab), amanhã uma por cliente. |
 | D3 | "Converter para o formato de cada plataforma" x "edição de vídeo fora do escopo" | O POLVO **não edita** o vídeo. Ele valida o arquivo contra as regras técnicas de cada destino (proporção, duração, tamanho, codec) e publica no formato certo (Reels, Shorts, vídeo). A conversão que existe é a do **texto**: legenda, título e hashtags por rede. | Concilia os dois documentos. Transcodificação automática (por exemplo HEVC para H.264) só entra se a conferência das APIs mostrar que alguma rede recusa formatos comuns de celular. |
-| D4 | YouTube e YouTube Shorts no mesmo canal | São dois destinos na tela, como pede o requisito. Quando os dois forem marcados para o mesmo canal e o vídeo for curto o bastante para o YouTube classificá-lo como Short, o POLVO faz **um único envio** e marca o outro destino como "atendido pelo Short". | O YouTube classifica sozinho vídeos verticais curtos como Shorts; não existe opção de API para forçar "vídeo comum". Enviar o mesmo arquivo duas vezes ao mesmo canal criaria dois Shorts idênticos. Ver pergunta P1. |
+| D4 | YouTube e YouTube Shorts no mesmo canal | **Substituída pela D16 em 22/12/2026.** Texto original: São dois destinos na tela, como pede o requisito. Quando os dois forem marcados para o mesmo canal e o vídeo for curto o bastante para o YouTube classificá-lo como Short, o POLVO faz **um único envio** e marca o outro destino como "atendido pelo Short". | O YouTube classifica sozinho vídeos verticais curtos como Shorts; não existe opção de API para forçar "vídeo comum". Enviar o mesmo arquivo duas vezes ao mesmo canal criaria dois Shorts idênticos. Ver pergunta P1. |
 | D5 | Armazenamento dos vídeos | Armazenamento de objetos compatível com S3 em produção; pasta local em desenvolvimento. O navegador envia o arquivo em partes. | No Railway um volume pertence a um único serviço, e a API e o worker precisam do mesmo arquivo. O envio em partes aguenta vídeos grandes e conexões instáveis. |
 | D6 | Agendamento | O banco é a fonte da verdade: um agendador no worker verifica a cada poucos segundos o que venceu e coloca na fila. | O RabbitMQ não tem atraso nativo de mensagens. O mesmo mecanismo resolve "publicar agora", agendar, tentar de novo e esperar a liberação de um limite da plataforma (RNF-04). |
 | D7 | API e worker | Um único código NestJS com dois papéis de execução (`api` e `worker`), publicados como dois serviços. Em desenvolvimento, um processo faz os dois. | Evita duplicar o modelo de dados e as regras; permite escalar o worker separadamente. |
@@ -36,6 +36,20 @@ Estas são as escolhas que fiz onde o material de entrada era ambíguo ou contra
 | D13 | Opções do TikTok | Privacidade, comentários, dueto, stitch e a declaração de conteúdo comercial são escolhidos **por conta do TikTok**, na hora de publicar, sem nada pré-marcado. | Exigência das regras de auditoria do TikTok: mostrar o apelido de cada conta, oferecer só as privacidades que ela aceita e deixar as interações desmarcadas. Em um lote com várias contas há o atalho "aplicar a todas", mas a escolha é sempre do usuário. |
 | D14 | Chaves dos aplicativos das redes e da IA | O **Admin grava as chaves pela tela**, em Configurações → Integrações: aplicativo do Facebook, do Instagram, do TikTok, cliente OAuth do Google (YouTube) e chave da Anthropic (com o modelo). Ficam cifradas no banco, nunca voltam a ser exibidas e passam a valer sem reiniciar o servidor. As variáveis de ambiente continuam aceitas como reserva. | Pedido seu em 03/12/2026. Banco, fila, cache e armazenamento S3 continuam configurados no servidor: são infraestrutura, e trocá-los com o sistema no ar deixaria vídeos e filas para trás. |
 | D15 | TikTok só com as contas da equipe | O vídeo vai ao TikTok como **rascunho na caixa de entrada** da conta (escopo `video.upload`). A pessoa abre a notificação no aplicativo do TikTok e conclui o post lá, escolhendo privacidade e interações. O POLVO gera a legenda sugerida, que a tela oferece para copiar, e acompanha o rascunho: quando o post fica público, a entrega passa a "Publicado", com link e métricas. | Sua escolha em 03/12/2026 (P7). Com uso só pela equipe, a auditoria do TikTok para posts públicos tende a ser negada. Limite: 5 rascunhos pendentes por conta em 24 horas. As contas do TikTok já conectadas precisam ser reconectadas para autorizar o envio de rascunhos.
+
+**Decisões de 22/12/2026** (respostas às perguntas da seção 15):
+
+| # | Tema | Decisão |
+|---|---|---|
+| D16 | YouTube e Shorts no mesmo canal (P1) | **Um envio para cada destino.** Marcados os dois, são dois envios, cada um com o seu texto. O YouTube continua classificando sozinho como Short todo vídeo vertical de até 3 minutos; a tela avisa que, nesse caso, os dois aparecem como Shorts. |
+| D17 | Variação e intervalo entre perfis (P2) | As duas opções existem em Publicar, desligadas por padrão: **texto diferente em cada perfil** (a IA reescreve o texto de cada rede para cada perfil) e **intervalo entre perfis da mesma rede** (0 a 120 minutos; redes diferentes continuam em paralelo). |
+| D18 | Comentários (P3) | Entram, no modo **sugerir e aprovar**: o POLVO coleta os comentários de Instagram, Facebook e YouTube, a IA sugere a resposta e **nada é publicado sem a aprovação de uma pessoa**. Tom configurável e lista de bloqueio por área. O TikTok não tem API de comentários. |
+| D19 | Clientes e contas de terceiros (P4, P9) | O perfil Cliente é usado por clientes externos desde já, e contas de terceiros são conectadas em **todas** as plataformas. Consequência: os aplicativos precisam passar pelas revisões (Meta: revisão do aplicativo e verificação da empresa; Google: verificação do OAuth; TikTok: revisão do aplicativo), e o sistema ganha páginas públicas de Privacidade, Termos e Exclusão de dados. |
+| D20 | Armazenamento (P6) | Armazenamento S3 gratuito (10 GB). **Os vídeos ficam guardados até o espaço chegar perto do teto**; aí o worker remove o arquivo dos mais antigos já publicados. Histórico, miniatura e métricas continuam; o vídeo removido não pode ser reutilizado. |
+| D21 | Facebook acima de 90 segundos (P8) | Publicado como **vídeo comum da Página**, pelo mesmo destino; até 90 segundos continua saindo como Reel. |
+| D22 | Hospedagem | Railway, na conta paga da Sylux. |
+
+D2 continua aguardando a sua confirmação.
 
 ## 3. Escopo
 
@@ -238,7 +252,7 @@ Cada agente recebe: as pastas de que é dono, os contratos que deve cumprir, os 
 | **5 — Qualidade e entrega** | `revisao-api`, `revisao-web`, `correcoes-api`, `correcoes-web`, `entrega`; testes de ponta a ponta pela coordenação | Revisão de segurança, concorrência e correção, com os defeitos corrigidos. Testes de ponta a ponta no navegador, no computador e em tela de celular. Imagens Docker, `docker-compose` da pilha completa, configuração do Railway e guia de publicação ([`docs/DEPLOY.md`](DEPLOY.md)). | Suíte completa verde; pilha completa sobe com um comando; guia de publicação conferido. |
 | **5b — Integrações pelo painel** | `api-integracoes`, `web-integracoes` | Pedido de 03/12/2026 (D14): chaves dos aplicativos das redes e da IA gravadas pelo Admin em Configurações → Integrações, cifradas no banco, valendo na API e no worker sem reiniciar; teste da chave da IA; endereço de retorno de cada rede na tela. | Gravar uma chave pela tela e ver a rede liberada em Conexões na hora; segredo nunca devolvido. |
 | **5c — TikTok como rascunho** | `api-tiktok-rascunho`, `web-tiktok-rascunho` | Escolha de 03/12/2026 (D15): o vídeo vai à caixa de entrada da conta do TikTok como rascunho (escopo `video.upload`); a pessoa conclui o post no app. Novo estado "Rascunho no TikTok", acompanhamento até o post ficar público, legenda para copiar, @ da conta pelo `user.info.profile`. | Rascunho enviado em um lote completo, com a instrução e a legenda na tela, virando "Publicado" ao vivo quando o post sai. |
-| **6 — Comentários (opcional)** | a definir | Leitura de comentários das publicações e resposta com IA, em modo "sugerir e aprovar" ou automático, com tom configurável e lista de bloqueio. | Depende da decisão P3 e das permissões aprovadas em cada rede. |
+| **6 — Comentários e ajustes de 22/12** | `api-publicacao`, `adaptadores`, `api-comentarios`, `api-armazenamento`, `web-publicar`, `web-comentarios` | Decisões D16 a D21: dois envios no YouTube; variação de texto e intervalo entre perfis; Facebook acima de 90 s como vídeo comum e link do post sempre preenchido; identificação do post do rascunho do TikTok (consulta, webhook e lista de vídeos); comentários com sugestão da IA e aprovação; retenção dos vídeos por espaço; envio direto ao S3 conferido; páginas públicas de Privacidade, Termos e Exclusão de dados. | Suíte verde; um comentário simulado coletado, com sugestão, aprovado e respondido; lote com variação e intervalo publicado na simulação. |
 | **7 — Homologação real** | coordenação com você | Publicações reais em contas de teste de cada rede, ajustes de comportamento observado, acompanhamento das revisões dos aplicativos. | Um vídeo real publicado em um bloco completo e visível no Dashboard. |
 
 ## 11. Cronograma
@@ -380,3 +394,49 @@ As Ondas 0 a 5, a 5b (Integrações pelo painel) e a 5c (TikTok como rascunho) e
 2. As providências da seção 12: aplicativos nas plataformas, domínio e armazenamento S3. As chaves você grava em Configurações → Integrações.
 3. Com as chaves: Onda 7, homologação com contas reais.
 4. Publicação no Railway, quando você pedir, seguindo `docs/DEPLOY.md`.
+
+## 16b. Situação em 22/12/2026
+
+A Onda 6 está concluída no código: decisões D16 a D21 implementadas na API, no worker e no front. Nada foi commitado nem publicado; a Onda 7 e a publicação no Railway não começaram.
+
+**Como foi conferido**
+
+| Conferência | Resultado |
+|---|---|
+| Tipos e lint | Sem erros na API, no front e no contrato. |
+| Testes da API | 1.257 testes: 1.245 passaram e 11 foram pulados (exigem um servidor S3) na rodada completa; o que falhou nela (agendador de comentários) passou nas duas rodadas isoladas seguintes. |
+| Testes do front | 877 passaram com três processos em paralelo. Com o paralelismo padrão, nesta máquina, de 1 a 16 testes diferentes falham por tempo a cada rodada. |
+| Envio direto ao S3 | Testes de integração contra MinIO e Versity em Docker, simulando o navegador (origem e pré-verificação). |
+
+**O que não foi conferido**
+
+- Nenhuma chamada real às redes nem à Anthropic: comentários, vídeo comum do Facebook, link do post, webhook e identificação do rascunho do TikTok foram testados com respostas simuladas. Os pontos sem confirmação na documentação estão em `docs/integracoes.md` §8.10 e §8.11.
+- O envio direto ao S3 em um navegador de verdade, e os provedores gratuitos reais (Backblaze B2, Cloudflare R2).
+- As telas novas (Comentários, opções de Publicar, páginas públicas) em navegador; só testes de componente.
+- Os tetos de 240 minutos e 10 GB do vídeo comum do Facebook não têm fonte oficial.
+
+**Limitações conhecidas**
+
+- Contas já conectadas precisam reconectar para usar comentários (permissões novas).
+- A variação por perfil não tem teto global: muitos vídeos com muitos perfis geram muitas chamadas à IA em uma só requisição.
+- Reutilizar um vídeo não traz as opções de variação e intervalo da publicação de origem.
+
+## 17. Seção 5 do documento de requisitos (P5)
+
+A numeração do documento original pula da seção 4 para a 6. A pedido seu (22/12/2026), a seção que faltava foi escrita seguindo a prática comum desse tipo de documento: entre os requisitos funcionais e os não funcionais ficam os **fluxos de uso e os critérios de aceite**. Ela descreve o que o sistema já faz; não cria requisito novo.
+
+**5. Fluxos de uso e critérios de aceite**
+
+| ID | Fluxo | Aceito quando |
+|---|---|---|
+| FL-01 | **Primeiro acesso.** O administrador entra com a senha inicial e é obrigado a trocá-la. | Nenhuma tela abre antes da troca; a senha inicial deixa de valer. |
+| FL-02 | **Conectar um bloco.** Criar o bloco, fazer o login oficial de cada rede e escolher até 5 fanpages. | Cada conexão aparece como ativa, com o nome da conta; o POLVO nunca pede a senha da rede. |
+| FL-03 | **Publicar.** Subir o vídeo vertical, escrever o texto-base, revisar o texto de cada rede, marcar os perfis e publicar agora ou agendar. | Um clique cria uma entrega por perfil; vídeo fora de 9:16 é recusado com aviso; vale o texto que estava na tela. |
+| FL-04 | **Acompanhar.** Ver cada perfil passar de "na fila" a "publicado" ou "com erro", com o motivo. | A tela atualiza sozinha; o link do post aparece em cada entrega publicada. |
+| FL-05 | **Reenviar falhas.** Corrigir a causa (por exemplo, reconectar) e reenviar só o que falhou. | Só as entregas com erro voltam para a fila; nada é publicado duas vezes. |
+| FL-06 | **Agendar.** Escolher data e hora em horário de Brasília e, se quiser, alterar ou cancelar antes de sair. | A publicação sai no minuto marcado; cancelada, não sai. |
+| FL-07 | **Consultar a Biblioteca.** Buscar por texto, data e situação, abrir o detalhe e reutilizar o vídeo. | O histórico mostra onde cada vídeo foi publicado; reutilizar abre Publicar já preenchido. |
+| FL-08 | **Ler o Dashboard.** Escolher o período e filtrar por rede, bloco e perfil. | Os números batem com os das redes na data da coleta; métrica que a rede não fornece aparece como "não disponível". |
+| FL-09 | **Responder comentários.** Ler os comentários coletados, revisar a sugestão da IA e aprovar, editar ou ignorar. | Nenhuma resposta sai sem aprovação; a resposta aprovada aparece na rede. |
+| FL-10 | **Gerir usuários e áreas** (Admin). Criar clientes, cada um na sua área de trabalho. | O cliente só enxerga as conexões, os vídeos e os números da própria área. |
+| FL-11 | **Renovar o acesso.** O sistema renova os tokens antes de vencerem e avisa quando é preciso reconectar. | Conexão expirada aparece com alerta e botão de reconectar; as publicações dela falham com motivo claro. |

@@ -119,6 +119,17 @@ enum ErrorKind {
   UNKNOWN
 }
 
+/// Comentário coletado de uma rede (Onda 6, modo "sugerir e aprovar"). Igual a packages/shared (COMMENT_STATUSES).
+enum CommentStatus {
+  NEW
+  SUGGESTED
+  SENDING
+  REPLIED
+  IGNORED
+  BLOCKED
+  FAILED
+}
+
 // ── Acesso ──────────────────────────────────────────────────────────────────
 
 model Workspace {
@@ -129,12 +140,14 @@ model Workspace {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  users        User[]
-  blocks       Block[]
-  accounts     SocialAccount[]
-  profiles     Profile[]
-  media        MediaAsset[]
-  publications Publication[]
+  users           User[]
+  blocks          Block[]
+  accounts        SocialAccount[]
+  profiles        Profile[]
+  media           MediaAsset[]
+  publications    Publication[]
+  comments        Comment[]
+  commentSettings CommentSettings?
 
   @@map("workspaces")
 }
@@ -159,12 +172,13 @@ model User {
   createdAt          DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
 
-  workspace    Workspace       @relation(fields: [workspaceId], references: [id])
-  sessions     Session[]
-  media        MediaAsset[]
-  publications Publication[]
-  connections  SocialAccount[]
-  integrations IntegrationSetting[]
+  workspace      Workspace            @relation(fields: [workspaceId], references: [id])
+  sessions       Session[]
+  media          MediaAsset[]
+  publications   Publication[]
+  connections    SocialAccount[]
+  integrations   IntegrationSetting[]
+  commentReplies Comment[]
 
   @@index([workspaceId])
   @@map("users")
@@ -324,6 +338,7 @@ model Profile {
   socialAccount SocialAccount?       @relation(fields: [socialAccountId], references: [id], onDelete: SetNull)
   targets       PublicationTarget[]
   metrics       ProfileMetricDaily[]
+  comments      Comment[]
 
   /// RN-02: uma fanpage (ou qualquer perfil) pertence a um único bloco — existe uma única linha por perfil na área.
   @@unique([workspaceId, kind, externalId])
@@ -358,6 +373,9 @@ model MediaAsset {
   thumbnailKey    String?
   /// Estado do envio em partes (id do upload, partes recebidas). Apagado ao concluir.
   uploadState     Json?
+  /// Decisão P6: quando o ARQUIVO foi removido do armazenamento para liberar espaço (a linha, a miniatura e o
+  /// histórico ficam). null = o arquivo existe.
+  purgedAt        DateTime?   @db.Timestamptz(3)
   createdAt       DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime    @updatedAt @db.Timestamptz(3)
 
@@ -366,30 +384,36 @@ model MediaAsset {
   publications Publication[]
 
   @@index([workspaceId, createdAt])
+  /// Limpeza por espaço: os mais antigos ainda com arquivo.
+  @@index([purgedAt, createdAt])
   @@map("media_assets")
 }
 
 /// Uma publicação = 1 vídeo + texto-base + destinos. É o item da Biblioteca (RF-22).
 model Publication {
-  id               String            @id @default(uuid(7)) @db.Uuid
-  workspaceId      String            @db.Uuid
-  createdById      String            @db.Uuid
-  mediaAssetId     String            @db.Uuid
+  id                 String            @id @default(uuid(7)) @db.Uuid
+  workspaceId        String            @db.Uuid
+  createdById        String            @db.Uuid
+  mediaAssetId       String            @db.Uuid
   /// Publicações criadas juntas (lote de vídeos) compartilham o mesmo batchId.
-  batchId          String?           @db.Uuid
-  baseText         String
-  mode             PublicationMode
+  batchId            String?           @db.Uuid
+  baseText           String
+  mode               PublicationMode
   /// Preenchido quando mode = SCHEDULED.
-  scheduledAt      DateTime?         @db.Timestamptz(3)
-  status           PublicationStatus @default(SCHEDULED)
+  scheduledAt        DateTime?         @db.Timestamptz(3)
+  status             PublicationStatus @default(SCHEDULED)
+  /// Decisão P2: cada perfil recebe uma redação própria do texto (gravada em PublicationTarget.textBody).
+  varyTextPerProfile Boolean           @default(false)
+  /// Decisão P2: minutos entre perfis da mesma rede (0 = todos ao mesmo tempo).
+  staggerMinutes     Int               @default(0)
   /// Contadores mantidos pelo worker (evitam contar entregas a cada listagem).
-  targetsTotal     Int               @default(0)
-  targetsPublished Int               @default(0)
-  targetsFailed    Int               @default(0)
-  firstPublishedAt DateTime?         @db.Timestamptz(3)
-  finishedAt       DateTime?         @db.Timestamptz(3)
-  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  targetsTotal       Int               @default(0)
+  targetsPublished   Int               @default(0)
+  targetsFailed      Int               @default(0)
+  firstPublishedAt   DateTime?         @db.Timestamptz(3)
+  finishedAt         DateTime?         @db.Timestamptz(3)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
 
   workspace  Workspace           @relation(fields: [workspaceId], references: [id])
   createdBy  User                @relation(fields: [createdById], references: [id])
@@ -428,48 +452,57 @@ model PublicationText {
 
 /// A ENTREGA: publicação × perfil × destino. É o que a fila processa (RF-13 a RF-15, RF-23).
 model PublicationTarget {
-  id            String       @id @default(uuid(7)) @db.Uuid
-  workspaceId   String       @db.Uuid
-  publicationId String       @db.Uuid
-  profileId     String       @db.Uuid
-  destination   Destination
+  id             String       @id @default(uuid(7)) @db.Uuid
+  workspaceId    String       @db.Uuid
+  publicationId  String       @db.Uuid
+  profileId      String       @db.Uuid
+  destination    Destination
   /// Redundante com o destino; escolhe a fila e simplifica filtros.
-  network       Network
-  status        TargetStatus @default(SCHEDULED)
+  network        Network
+  status         TargetStatus @default(SCHEDULED)
   /// Quando deve ir (ou voltar) para a fila: horário agendado, próxima tentativa ou liberação do limite.
-  dueAt         DateTime     @db.Timestamptz(3)
-  attempts      Int          @default(0)
-  errorKind     ErrorKind?
-  errorCode     String?
+  dueAt          DateTime     @db.Timestamptz(3)
+  attempts       Int          @default(0)
+  errorKind      ErrorKind?
+  errorCode      String?
   /// Motivo legível do erro (RF-14). Sem tokens.
-  errorMessage  String?
-  skippedReason String?
-  queuedAt      DateTime?    @db.Timestamptz(3)
-  startedAt     DateTime?    @db.Timestamptz(3)
-  publishedAt   DateTime?    @db.Timestamptz(3)
-  finishedAt    DateTime?    @db.Timestamptz(3)
+  errorMessage   String?
+  skippedReason  String?
+  queuedAt       DateTime?    @db.Timestamptz(3)
+  startedAt      DateTime?    @db.Timestamptz(3)
+  publishedAt    DateTime?    @db.Timestamptz(3)
+  finishedAt     DateTime?    @db.Timestamptz(3)
   /// Identificador e link do post na rede (RF-23).
-  externalId    String?
-  permalink     String?
+  externalId     String?
+  permalink      String?
   /// Estado do adaptador para retomar um envio (id do contêiner, sessão de upload, publish_id). Sem tokens.
-  platformState Json?
+  platformState  Json?
   /// Opções só deste perfil, por cima das do destino em PublicationText (ex.: privacidade por conta do TikTok).
-  options       Json?
+  options        Json?
+  /// Decisão P2 (variação por perfil): texto próprio desta entrega. Nulos = vale o PublicationText do destino.
+  textTitle      String?
+  textBody       String?
+  /// Decisão P2 (intervalo entre perfis): posição do perfil dentro da sua rede (0 = sai no horário da publicação).
+  staggerIndex   Int          @default(0)
   // Últimos números coletados (acumulados). null = ainda não coletado ou a rede não fornece.
-  views         Int?
-  likes         Int?
-  comments      Int?
-  shares        Int?
-  saves         Int?
-  metricsAt     DateTime?    @db.Timestamptz(3)
+  views          Int?
+  likes          Int?
+  comments       Int?
+  shares         Int?
+  saves          Int?
+  metricsAt      DateTime?    @db.Timestamptz(3)
   /// Próxima coleta de métricas (null = não coletar mais).
-  nextMetricsAt DateTime?    @db.Timestamptz(3)
-  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime     @updatedAt @db.Timestamptz(3)
+  nextMetricsAt  DateTime?    @db.Timestamptz(3)
+  /// Comentários (Onda 6): última coleta e a próxima (null = não coletar).
+  commentsAt     DateTime?    @db.Timestamptz(3)
+  nextCommentsAt DateTime?    @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
 
-  publication Publication         @relation(fields: [publicationId], references: [id], onDelete: Cascade)
-  profile     Profile             @relation(fields: [profileId], references: [id])
-  metrics     TargetMetricDaily[]
+  publication  Publication         @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  profile      Profile             @relation(fields: [profileId], references: [id])
+  metrics      TargetMetricDaily[]
+  commentItems Comment[]
 
   @@unique([publicationId, profileId, destination])
   /// Agendador: entregas vencidas por situação.
@@ -480,6 +513,7 @@ model PublicationTarget {
   /// Dashboard: entregas criadas no período, por situação.
   @@index([workspaceId, createdAt])
   @@index([nextMetricsAt])
+  @@index([nextCommentsAt])
   @@map("publication_targets")
 }
 
@@ -527,4 +561,76 @@ model ProfileMetricDaily {
   @@id([profileId, date])
   @@index([workspaceId, date])
   @@map("profile_metrics_daily")
+}
+
+// ── Comentários (Onda 6) ────────────────────────────────────────────────────
+
+/// Comentário de primeiro nível feito em um post publicado pelo POLVO. Nada é respondido sem aprovação de uma pessoa.
+model Comment {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  workspaceId      String        @db.Uuid
+  targetId         String        @db.Uuid
+  profileId        String        @db.Uuid
+  network          Network
+  destination      Destination
+  /// Identificador do comentário na rede.
+  externalId       String
+  authorName       String
+  authorExternalId String?
+  authorAvatarUrl  String?
+  text             String
+  /// Quando o comentário foi feito na rede.
+  postedAt         DateTime      @db.Timestamptz(3)
+  status           CommentStatus @default(NEW)
+  /// Sugestão da IA e o modelo que a gerou.
+  suggestion       String?
+  suggestionModel  String?
+  suggestedAt      DateTime?     @db.Timestamptz(3)
+  /// Termo da lista de bloqueio encontrado (situação BLOCKED).
+  blockedTerm      String?
+  /// Texto aprovado pela pessoa (o que vai para a rede).
+  replyText        String?
+  /// Identificador da resposta na rede, gravado ao publicar (evita publicar duas vezes).
+  replyExternalId  String?
+  repliedAt        DateTime?     @db.Timestamptz(3)
+  repliedById      String?       @db.Uuid
+  attempts         Int           @default(0)
+  /// Motivo legível do erro. Sem tokens.
+  errorMessage     String?
+  createdAt        DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @db.Timestamptz(3)
+
+  workspace Workspace         @relation(fields: [workspaceId], references: [id])
+  target    PublicationTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  profile   Profile           @relation(fields: [profileId], references: [id])
+  repliedBy User?             @relation(fields: [repliedById], references: [id], onDelete: SetNull)
+
+  /// O mesmo comentário nunca entra duas vezes na mesma área (a mesma conta pode estar conectada em áreas diferentes).
+  @@unique([workspaceId, network, externalId])
+  @@index([workspaceId, status, postedAt])
+  @@index([workspaceId, postedAt])
+  @@index([targetId])
+  @@index([profileId])
+  @@map("comments")
+}
+
+/// Preferências de comentários de uma área de trabalho. Sem linha = padrões (desligado).
+model CommentSettings {
+  workspaceId String    @id @db.Uuid
+  /// Coletar comentários das publicações desta área.
+  enabled     Boolean   @default(false)
+  /// Pedir a sugestão da IA assim que o comentário chega.
+  autoSuggest Boolean   @default(true)
+  /// Tom e orientações para a IA.
+  tone        String    @default("")
+  /// Termos que bloqueiam a sugestão.
+  blocklist   String[]
+  /// Última coleta concluída na área.
+  lastSyncAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("comment_settings")
 }

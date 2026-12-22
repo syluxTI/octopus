@@ -23,9 +23,11 @@
  *   <TargetCountsSummary>         Contagem nos três grupos (na fila, publicado, com erro): `variant="inline"`
  *                                 (uma linha) ou `"stats"` (números grandes, barra e "o que ainda falta").
  *   <PublicationThumb>            Miniatura vertical (9:16) do vídeo, com substituto quando não há imagem.
+ *   <PublicationOptionsNote>      Opções ligadas ao criar (texto diferente em cada perfil, intervalo entre perfis).
  *
  * Regras de apresentação sem componente:
- *   describeTarget(target, mode, hoje)   pílula e complemento de uma entrega.
+ *   describeTarget(target, mode, hoje, intervalo)   pílula e complemento de uma entrega.
+ *   isMediaPurged(media)   o arquivo do vídeo foi removido para liberar espaço (não reproduz nem reutiliza).
  *   describeActionError(erro, ação, entregas)   aviso para a recusa de uma ação.
  *   countTargets · sumCounts · remainingText · publicationWhenText · destinationText · groupByBlock
  */
@@ -43,6 +45,7 @@ export { PublicationTargets, type PublicationTargetsProps } from './components/P
 export { PublicationSituation, type PublicationSituationProps } from './components/PublicationSituation';
 export { TargetCountsSummary, type TargetCountsSummaryProps } from './components/TargetCountsSummary';
 export { PublicationThumb, type PublicationThumbProps } from './components/PublicationThumb';
+export { PublicationOptionsNote, type PublicationOptionsNoteProps } from './components/PublicationOptionsNote';
 
 export { describeActionError, type ActionNotice, type PublicationAction } from './action-errors';
 export {
@@ -50,6 +53,10 @@ export {
   describeTarget,
   destinationText,
   groupByBlock,
+  isMediaPurged,
+  MEDIA_PURGED_MESSAGE,
+  MEDIA_PURGED_REUSE_REASON,
+  publicationOptionNotes,
   publicationWhenText,
   remainingText,
   sumCounts,

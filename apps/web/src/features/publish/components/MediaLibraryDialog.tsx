@@ -16,7 +16,7 @@ import {
 } from '@/design-system';
 import { errorMessage } from '@/lib/api';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
-import { formatDuration } from '../publish-model';
+import { formatDuration, isPurged } from '../publish-model';
 import { LIBRARY_PAGE_SIZE, useReadyMedia } from '../queries';
 
 export interface MediaLibraryDialogProps {
@@ -110,13 +110,16 @@ export function MediaLibraryDialog({ presentIds, room, onAdd, onClose }: MediaLi
               {items.map((asset) => {
                 const present = presentIds.includes(asset.id);
                 const selected = chosen.some((item) => item.id === asset.id);
-                const blocked = present || (!selected && chosen.length >= room);
+                // Arquivo removido para liberar espaço (decisão P6): o vídeo continua no histórico, mas não entra em lote.
+                const purged = isPurged(asset);
+                const blocked = present || purged || (!selected && chosen.length >= room);
                 return (
                   <li key={asset.id} className="min-w-0">
                     <button
                       type="button"
                       aria-pressed={selected}
                       disabled={blocked}
+                      data-purged={purged || undefined}
                       onClick={() => toggle(asset)}
                       className={cn(
                         'flex w-full min-w-0 flex-col gap-1.5 rounded-inner border p-1.5 text-left',
@@ -143,8 +146,10 @@ export function MediaLibraryDialog({ presentIds, room, onAdd, onClose }: MediaLi
                         ) : null}
                       </span>
                       <span className="card-label block truncate px-1 text-fg">{asset.originalName}</span>
-                      <span className="micro-meta tabular block px-1 pb-1 text-fg-muted">
-                        {present
+                      <span className={cn('micro-meta tabular block px-1 pb-1 text-fg-muted', purged && 'whitespace-normal')}>
+                        {purged
+                          ? 'Arquivo removido para liberar espaço: envie o vídeo de novo'
+                          : present
                           ? 'Já está no lote'
                           : [
                               asset.durationMs !== null ? formatDuration(asset.durationMs) : null,

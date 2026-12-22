@@ -48,7 +48,7 @@ import {
  *
  * ESCOPOS: publicar Reels (`pages_show_list`, `pages_read_engagement`, `pages_manage_posts`) e ler métricas
  * (`read_insights`; `pages_manage_engagement` entra porque a referência de `video_insights` a exige — §2.6).
- * Nada de leitura de comentários (`pages_read_user_content`).
+ * Onda 6 (comentários): `pages_read_user_content` para ler; a resposta sai com `pages_manage_engagement`.
  *
  * PKCE e `accountHint`: a doc não prevê (ignorados). Sem `revoke`: a doc só traz a remoção de uma permissão por
  * vez, e desautorizar o aplicativo derrubaria as outras conexões da mesma pessoa.
@@ -61,6 +61,8 @@ export const FACEBOOK_OAUTH_SCOPES = [
   'pages_manage_posts',
   'read_insights',
   'pages_manage_engagement',
+  // Onda 6: ler os comentários feitos nos Reels da Página (§2.1, §2.7); responder usa `pages_manage_engagement`.
+  'pages_read_user_content',
 ] as const;
 
 /** Tarefa da Página exigida para publicar (§2.1). */

@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '@/lib/api';
 import { CSRF } from '@/test/fixtures';
 import { API, apiError, server } from '@/test/server';
@@ -328,5 +328,184 @@ describe('envio em partes (contracts/media.ts)', () => {
       { part: '1', size: 6, csrf: null },
       { part: '2', size: 4, csrf: null },
     ]);
+  });
+});
+
+describe('envio direto ao armazenamento (uploadUrl pré-assinado)', () => {
+  const STORAGE = 'https://armazenamento.exemplo/envio';
+
+  /** Abre um envio de `partCount` partes de 1 byte, todas com endereço pré-assinado. */
+  function openDirect(id: string, partCount: number): { completeCalls: () => number } {
+    let completeCalls = 0;
+    server.use(
+      http.post(`*${API}/media/uploads`, () =>
+        HttpResponse.json(
+          {
+            id,
+            partSize: 1,
+            partCount,
+            parts: Array.from({ length: partCount }, (_, index) => ({
+              partNumber: index + 1,
+              uploadUrl: `${STORAGE}/${index + 1}?X-Amz-Signature=abc`,
+            })),
+            expiresAt: '2026-12-03T15:00:00.000Z',
+          },
+          { status: 201 },
+        ),
+      ),
+      http.post(`*${API}/media/uploads/${id}/complete`, () => {
+        completeCalls += 1;
+        return HttpResponse.json(mediaFixture({ id }));
+      }),
+      http.delete(`*${API}/media/uploads/${id}`, () => new HttpResponse(null, { status: 204 })),
+    );
+    return { completeCalls: () => completeCalls };
+  }
+
+  it('o pedaço que vai direto não leva tipo (sem Content-Type); o da API continua application/octet-stream', () => {
+    const file = videoFile('a.mp4', 10);
+    expect(slicePart(file, 4, 3, '').type).toBe('');
+    expect(slicePart(file, 4, 3, '').size).toBe(2);
+    expect(slicePart(file, 4, 3).type).toBe('application/octet-stream');
+  });
+
+  it('faz PUT só com o pedaço: sem cabeçalhos, sem credenciais, sem referência de origem e sem ler o ETag', async () => {
+    const id = mediaId(31);
+    const opened = openDirect(id, 3);
+    const seen: { part: string; size: number; headers: string[] }[] = [];
+    server.use(
+      http.put(`${STORAGE}/:part`, async ({ request, params }) => {
+        const body = await request.arrayBuffer();
+        seen.push({
+          part: String(params.part),
+          size: body.byteLength,
+          headers: ['content-type', 'x-csrf-token', 'x-workspace-id', 'authorization', 'cookie'].filter((name) =>
+            request.headers.has(name),
+          ),
+        });
+        // Sem ETag exposto (CORS do bucket sem ExposeHeaders): o envio não pode depender dele.
+        return new HttpResponse(null, { status: 200 });
+      }),
+    );
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    const asset = await uploadVideo(videoFile('a.mp4', 3), 'video/mp4', signal());
+
+    expect(asset.id).toBe(id);
+    expect(seen.sort((a, b) => a.part.localeCompare(b.part))).toEqual([
+      { part: '1', size: 1, headers: [] },
+      { part: '2', size: 1, headers: [] },
+      { part: '3', size: 1, headers: [] },
+    ]);
+    const direct = fetchSpy.mock.calls.filter(([input]) => typeof input === 'string' && input.startsWith(STORAGE));
+    expect(direct).toHaveLength(3);
+    for (const [, init] of direct) {
+      expect(init).toMatchObject({ method: 'PUT', credentials: 'omit', mode: 'cors', referrerPolicy: 'no-referrer' });
+      expect(init?.headers).toBeUndefined();
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      expect((init?.body as Blob).type).toBe('');
+    }
+    expect(opened.completeCalls()).toBe(1);
+  });
+
+  it('reenvia só a parte que o armazenamento recusou por motivo passageiro (503, rede), com o paralelismo limitado', async () => {
+    const id = mediaId(32);
+    const opened = openDirect(id, 7);
+    const attempts = new Map<string, number>();
+    let inFlight = 0;
+    let maxParallel = 0;
+    server.use(
+      http.put(`${STORAGE}/:part`, async ({ params }) => {
+        const part = String(params.part);
+        const attempt = (attempts.get(part) ?? 0) + 1;
+        attempts.set(part, attempt);
+        inFlight += 1;
+        maxParallel = Math.max(maxParallel, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        inFlight -= 1;
+        if (part === '2' && attempt === 1) return new HttpResponse('<Error><Code>SlowDown</Code></Error>', { status: 503 });
+        if (part === '5' && attempt === 1) return HttpResponse.error();
+        return new HttpResponse(null, { status: 200 });
+      }),
+    );
+
+    const asset = await uploadVideo(videoFile('a.mp4', 7), 'video/mp4', signal());
+
+    expect(asset.id).toBe(id);
+    expect(Object.fromEntries(attempts)).toEqual({ '1': 1, '2': 2, '3': 1, '4': 1, '5': 2, '6': 1, '7': 1 });
+    expect(maxParallel).toBe(uploadSettings.partConcurrency);
+    expect(opened.completeCalls()).toBe(1);
+  });
+
+  it('endereço expirado ou recusado (403) não é repetido: o envio falha com a explicação e não conclui', async () => {
+    const id = mediaId(33);
+    const opened = openDirect(id, 2);
+    let calls = 0;
+    server.use(
+      http.put(`${STORAGE}/:part`, ({ params }) => {
+        if (params.part !== '1') return new HttpResponse(null, { status: 200 });
+        calls += 1;
+        return new HttpResponse('<Error><Code>AccessDenied</Code></Error>', { status: 403 });
+      }),
+    );
+
+    await expect(uploadVideo(videoFile('a.mp4', 2), 'video/mp4', signal())).rejects.toThrow(
+      'O endereço de envio deste vídeo expirou ou foi recusado pelo armazenamento. Envie o vídeo de novo.',
+    );
+    expect(calls).toBe(1);
+    expect(opened.completeCalls()).toBe(0);
+  });
+
+  it('cancelar interrompe as partes que sobem direto e não conclui', async () => {
+    const id = mediaId(34);
+    const opened = openDirect(id, 9);
+    let started = 0;
+    server.use(
+      http.put(`${STORAGE}/:part`, async () => {
+        started += 1;
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        return new HttpResponse(null, { status: 200 });
+      }),
+    );
+    const controller = new AbortController();
+
+    const outcome = uploadVideo(videoFile('a.mp4', 9), 'video/mp4', controller.signal).then(
+      () => 'concluiu',
+      (error: unknown) => (isAbortError(error) ? 'cancelado' : 'falhou'),
+    );
+    await waitFor(() => expect(started).toBeGreaterThan(0), { interval: 5 });
+    controller.abort();
+
+    expect(await outcome).toBe('cancelado');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(started).toBeLessThanOrEqual(uploadSettings.partConcurrency);
+    expect(opened.completeCalls()).toBe(0);
+  });
+
+  it('partes que a API diz faltar ao concluir são reenviadas direto, e a conclusão é repetida', async () => {
+    const id = mediaId(35);
+    const puts: string[] = [];
+    let completeCalls = 0;
+    openDirect(id, 3);
+    server.use(
+      http.put(`${STORAGE}/:part`, ({ params }) => {
+        puts.push(String(params.part));
+        return new HttpResponse(null, { status: 200 });
+      }),
+      http.post(`*${API}/media/uploads/${id}/complete`, () => {
+        completeCalls += 1;
+        return completeCalls === 1
+          ? apiError(409, 'UPLOAD_INVALID_STATE', 'Há partes do vídeo que não chegaram.', {
+              meta: { missingParts: [2], invalidParts: [] },
+            })
+          : HttpResponse.json(mediaFixture({ id }));
+      }),
+    );
+
+    const asset = await uploadVideo(videoFile('a.mp4', 3), 'video/mp4', signal());
+
+    expect(asset.id).toBe(id);
+    expect([...puts].sort()).toEqual(['1', '2', '2', '3']);
+    expect(completeCalls).toBe(2);
   });
 });

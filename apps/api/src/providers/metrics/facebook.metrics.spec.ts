@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfileCredentials } from '../provider.types.js';
 import { type FakeReply, fakeFetch, providerRejection } from '../testing/fake-fetch.js';
-import { FACEBOOK_POST_METRICS, FacebookMetricsAdapter } from './facebook.metrics.js';
+import { FACEBOOK_POST_METRICS, FACEBOOK_VIDEO_METRICS, FacebookMetricsAdapter } from './facebook.metrics.js';
 import { isPostNotFound } from './metrics-common.js';
 
 const PAGE_TOKEN = 'token-secreto-da-pagina-0123456789';
@@ -155,5 +155,72 @@ describe('FacebookMetricsAdapter', () => {
     const error = await providerRejection(adapter.fetchProfileMetrics({ credentials }));
 
     expect(error.kind).toBe('AUTH');
+  });
+
+  describe('vídeo comum da Página (decisão P8)', () => {
+    const videoInsights: FakeReply = {
+      json: {
+        data: [
+          insight('total_video_views', 1200),
+          insight('total_video_reactions_by_type_total', { like: 30, love: 4, wow: 1 }),
+          insight('total_video_stories_by_action_type', { like: 30, comment: 6, share: 2 }),
+        ],
+      },
+    };
+
+    it('com o formato informado, pede direto as métricas de vídeo comum', async () => {
+      const { adapter, calls } = setup([videoInsights]);
+      await expect(
+        adapter.fetchPostMetrics({
+          destination: 'FACEBOOK_REELS',
+          credentials,
+          externalId: VIDEO_ID,
+          format: 'video',
+        }),
+      ).resolves.toEqual({ views: 1200, likes: 35, comments: 6, shares: 2, saves: null });
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.url.searchParams.get('metric')).toBe(FACEBOOK_VIDEO_METRICS);
+    });
+
+    it('com `reel` informado, não tenta as métricas de vídeo comum', async () => {
+      const { adapter, calls } = setup([{ json: { data: [] } }]);
+      await adapter.fetchPostMetrics({
+        destination: 'FACEBOOK_REELS',
+        credentials,
+        externalId: VIDEO_ID,
+        format: 'reel',
+      });
+      expect(calls).toHaveLength(1);
+    });
+
+    it('formato desconhecido e nenhuma reprodução de Reel: tenta as de vídeo comum', async () => {
+      const { post, calls } = setup([{ json: { data: [] } }, videoInsights]);
+      await expect(post()).resolves.toEqual({ views: 1200, likes: 35, comments: 6, shares: 2, saves: null });
+      expect(calls.map((call) => call.url.searchParams.get('metric'))).toEqual([
+        FACEBOOK_POST_METRICS,
+        FACEBOOK_VIDEO_METRICS,
+      ]);
+    });
+  });
+
+  describe('link do post', () => {
+    const link = (adapter: FacebookMetricsAdapter, format?: string) =>
+      adapter.fetchPostPermalink({ destination: 'FACEBOOK_REELS', credentials, externalId: VIDEO_ID, format });
+
+    it('devolve o `permalink_url` da rede, completando o caminho relativo', async () => {
+      const { adapter, calls } = setup([{ json: { permalink_url: `/pagina/videos/${VIDEO_ID}/` } }]);
+      await expect(link(adapter, 'video')).resolves.toBe(`https://www.facebook.com/pagina/videos/${VIDEO_ID}/`);
+      expect(calls[0]?.url.pathname).toBe(`/v27.0/${VIDEO_ID}`);
+      expect(calls[0]?.url.searchParams.get('fields')).toBe('permalink_url');
+    });
+
+    it('sem resposta útil, monta o endereço canônico de cada formato', async () => {
+      const reel = setup([graphError(100)]);
+      await expect(link(reel.adapter)).resolves.toBe(`https://www.facebook.com/reel/${VIDEO_ID}`);
+      const video = setup([new Error('ECONNRESET')]);
+      await expect(link(video.adapter, 'video')).resolves.toBe(
+        `https://www.facebook.com/${PAGE_ID}/videos/${VIDEO_ID}/`,
+      );
+    });
   });
 });

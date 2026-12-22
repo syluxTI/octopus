@@ -32,6 +32,7 @@ const ROUTE = {
   status: 'POST /v2/post/publish/status/fetch/',
   upload: 'PUT /video/',
   query: 'POST /v2/video/query/',
+  list: 'POST /v2/video/list/',
 };
 
 type Reply = FakeReply | Error;
@@ -52,6 +53,7 @@ interface Script {
   status?: Reply | (() => Reply);
   upload?: (call: NetCall, nth: number) => Reply;
   query?: Reply;
+  list?: Reply;
 }
 
 function setup(
@@ -75,6 +77,8 @@ function setup(
         return script.upload?.(call, uploads);
       case ROUTE.query:
         return script.query;
+      case ROUTE.list:
+        return script.list;
       default:
         return undefined;
     }
@@ -451,6 +455,89 @@ describe('TikTokPublishAdapter', () => {
         const { run } = check({ status });
         expect(await providerRejection(run())).toMatchObject(expected);
       }
+    });
+  });
+
+  describe('identificação do post do rascunho (inspectDraft, listRecentPosts, fetchPostLink)', () => {
+    it('inspectDraft: PUBLISH_COMPLETE sem id = concluído, ainda sem identificação', async () => {
+      const done = setup({ status: ok({ status: 'PUBLISH_COMPLETE', publicaly_available_post_id: [] }) });
+      expect(
+        await done.adapter.inspectDraft({ credentials: done.session.input.credentials, externalId: PUBLISH_ID }),
+      ).toEqual({ status: 'draft', completed: true });
+
+      const inbox = setup({ status: ok({ status: 'SEND_TO_USER_INBOX' }) });
+      expect(
+        await inbox.adapter.inspectDraft({
+          credentials: inbox.session.input.credentials,
+          externalId: PUBLISH_ID,
+        }),
+      ).toEqual({ status: 'draft', completed: false });
+    });
+
+    it('inspectDraft: com o id público devolve o post e o link', async () => {
+      const { adapter, session } = setup({
+        status: {
+          text: `{"data":{"status":"PUBLISH_COMPLETE","publicaly_available_post_id":[${POST_ID}]},"error":{"code":"ok"}}`,
+        },
+        query: ok({ videos: [{ id: POST_ID, share_url: SHARE_URL }] }),
+      });
+      expect(
+        await adapter.inspectDraft({ credentials: session.input.credentials, externalId: PUBLISH_ID }),
+      ).toEqual({ status: 'published', externalId: POST_ID, permalink: SHARE_URL });
+    });
+
+    it('listRecentPosts: lê id, data (segundos), link e duração; ignora itens sem id ou data', async () => {
+      const { adapter, session, calls } = setup({
+        list: ok({
+          videos: [
+            { id: POST_ID, create_time: 1796223600, share_url: SHARE_URL, duration: 31 },
+            { id: '7400000000000000001', create_time: 1796220000, share_url: 'javascript:alert(1)' },
+            { id: '', create_time: 1796220000 },
+            { id: '7400000000000000002' },
+          ],
+          cursor: 0,
+          has_more: false,
+        }),
+      });
+      const posts = await adapter.listRecentPosts({
+        credentials: session.input.credentials,
+        draftExternalId: PUBLISH_ID,
+      });
+      expect(posts).toEqual([
+        { id: POST_ID, createdAt: new Date(1796223600_000), permalink: SHARE_URL, durationSeconds: 31 },
+        {
+          id: '7400000000000000001',
+          createdAt: new Date(1796220000_000),
+          // Só https vira link.
+          permalink: null,
+          durationSeconds: null,
+        },
+      ]);
+      const [call] = calls;
+      expect(call!.route).toBe(ROUTE.list);
+      expect(call!.url.searchParams.get('fields')).toBe('id,create_time,share_url,duration');
+      expect(call!.json).toEqual({ max_count: 20 });
+      expect(call!.headers.get('authorization')).toBe(`Bearer ${TEST_TOKEN}`);
+    });
+
+    it('listRecentPosts: sem o escopo `video.list` sai como PERMISSION', async () => {
+      const { adapter, session } = setup({ list: apiError('scope_not_authorized', 401) });
+      const error = await providerRejection(
+        adapter.listRecentPosts({ credentials: session.input.credentials, draftExternalId: PUBLISH_ID }),
+      );
+      expect(error.kind).toBe('PERMISSION');
+      expect(secretsIn(error)).toEqual([]);
+    });
+
+    it('fetchPostLink: devolve o `share_url`; erro da rede vira null', async () => {
+      const found = setup({ query: ok({ videos: [{ id: POST_ID, share_url: SHARE_URL }] }) });
+      expect(
+        await found.adapter.fetchPostLink({ credentials: found.session.input.credentials, postId: POST_ID }),
+      ).toBe(SHARE_URL);
+      const failed = setup({ query: apiError('internal_error', 500) });
+      expect(
+        await failed.adapter.fetchPostLink({ credentials: failed.session.input.credentials, postId: POST_ID }),
+      ).toBeNull();
     });
   });
 

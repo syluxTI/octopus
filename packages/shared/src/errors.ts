@@ -47,6 +47,7 @@ export const ERROR_CODES = [
   'MEDIA_TOO_LARGE', // 413
   'MEDIA_NOT_READY', // 409 — vídeo ainda em envio/processamento ou recusado
   'MEDIA_IN_USE', // 409 — vídeo usado em publicação não pode ser apagado
+  'MEDIA_PURGED', // 410 — o arquivo do vídeo foi removido para liberar espaço (histórico e miniatura continuam)
   'UPLOAD_INVALID_STATE', // 409 — envio já concluído, cancelado ou com partes faltando
   // publicações
   'NO_TARGETS', // 422 — nenhum perfil selecionado
@@ -56,6 +57,9 @@ export const ERROR_CODES = [
   'SCHEDULE_IN_PAST', // 422
   'PUBLICATION_INVALID_STATE', // 409 — ação não permitida na situação atual
   'NOTHING_TO_RETRY', // 409 — não há entregas com erro
+  // comentários
+  'COMMENT_INVALID_STATE', // 409 — ação não permitida na situação atual do comentário
+  'COMMENTS_NOT_AUTHORIZED', // 409 — a conexão não concedeu a permissão de comentários: reconectar
   'AI_UNAVAILABLE', // 503 — a IA não respondeu ou recusou (sem chave não é erro: 200 com o texto-base copiado)
 ] as const;
 

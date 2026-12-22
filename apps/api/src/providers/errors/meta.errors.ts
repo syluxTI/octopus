@@ -126,6 +126,11 @@ const BY_CODE: Record<number, ErrorRule> = {
   [-2]: { kind: 'TRANSIENT' },
   24: { kind: 'TRANSIENT' },
   9007: { kind: 'TRANSIENT', message: (label) => `O ${label} ainda está processando o vídeo.` },
+  // Vídeo comum de Página (referência de `/{page-id}/videos`, docs/integracoes.md §8.10)
+  6001: { kind: 'TRANSIENT' },
+  6000: VIDEO_FORMAT,
+  382: content((label) => `O ${label} recusou o vídeo: o arquivo é pequeno demais.`),
+  389: VIDEO_URL,
   // Conteúdo
   100: INVALID_PARAM,
   352: VIDEO_FORMAT,
@@ -325,7 +330,12 @@ export function classifyMetaUploadError(
  * uma das fases de `status`, §2.2). Com um código de vídeo conhecido (1363xxx) vale a mensagem da tabela; sem ele,
  * CONTENT com as exigências do formato. O texto original da rede fica só no diagnóstico (`cause`).
  */
-export function classifyFacebookVideoFailure(phaseError: unknown, videoStatus: string | null): ProviderError {
+export function classifyFacebookVideoFailure(
+  phaseError: unknown,
+  videoStatus: string | null,
+  /** `video` = vídeo comum da Página (decisão P8): a mensagem não cita as exigências de Reels. */
+  format: 'reel' | 'video' = 'reel',
+): ProviderError {
   const code = readNumber(phaseError, 'code');
   const message = readString(phaseError, 'message');
   const known = code !== null ? BY_CODE[code] : undefined;
@@ -334,7 +344,9 @@ export function classifyFacebookVideoFailure(phaseError: unknown, videoStatus: s
       ? known
       : content(
           (label) =>
-            `O ${label} não conseguiu processar o vídeo. Reels exigem MP4 vertical (9:16), pelo menos 540x960, de 24 a 60 fps e de 3 a 90 segundos.`,
+            format === 'video'
+              ? `O ${label} não conseguiu processar o vídeo. Confira se o arquivo é um MP4 válido (H.264 e áudio AAC).`
+              : `O ${label} não conseguiu processar o vídeo. Reels exigem MP4 vertical (9:16), pelo menos 540x960, de 24 a 60 fps e de 3 a 90 segundos.`,
         ),
     {
       network: 'FACEBOOK',

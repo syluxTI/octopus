@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { configFixture } from './fixtures';
+import { commentSettingsFixture, commentSummaryFixture, configFixture, legalFixture } from './fixtures';
 
 export const API = '/api/v1';
 
@@ -14,10 +14,14 @@ export function apiError(statusCode: number, code: string, message: string, extr
   return HttpResponse.json(errorBody(statusCode, code, message, extra), { status: statusCode });
 }
 
-/** Handlers base: sem sessão (401) e configuração sem simulação. Cada teste sobrescreve com `server.use(...)`. */
+/** Handlers base: sem sessão (401), configuração sem simulação, nenhum comentário pendente e os dados públicos. Cada teste sobrescreve com `server.use(...)`. */
 export const baseHandlers = [
   http.get(`*${API}/auth/session`, () => apiError(401, 'UNAUTHENTICATED', 'Sessão expirada.')),
   http.get(`*${API}/config`, () => HttpResponse.json(configFixture())),
+  // A casca lê a contagem de comentários pendentes em toda tela autenticada (selo do menu): por padrão, zero.
+  http.get(`*${API}/comments/summary`, () => HttpResponse.json(commentSummaryFixture())),
+  http.get(`*${API}/comments/settings`, () => HttpResponse.json(commentSettingsFixture())),
+  http.get(`*${API}/public/legal`, () => HttpResponse.json(legalFixture())),
 ];
 
 export const server = setupServer(...baseHandlers);

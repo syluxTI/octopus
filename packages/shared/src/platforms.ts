@@ -23,6 +23,9 @@ export const SHORTS_MAX_SECONDS = 180;
 /** Envios por dia de TODO o projeto no Google Cloud (cota padrão de videos.insert), somando todos os canais. */
 export const YOUTUBE_UPLOADS_PER_DAY_PER_PROJECT = 100;
 
+/** Até aqui o Facebook publica como Reel; acima, o POLVO publica como vídeo comum da Página (decisão P8). */
+export const FACEBOOK_REEL_MAX_SECONDS = 90;
+
 const MB = 1000 * 1000;
 const GB = 1000 * MB;
 
@@ -105,9 +108,11 @@ export const DESTINATION_RULES: Record<Destination, DestinationRules> = {
     mentionMax: null,
     forbiddenChars: [],
     minDurationSeconds: 3,
-    maxDurationSeconds: 90,
-    warnDurationSeconds: null,
-    maxSizeBytes: null,
+    // Vídeo comum de Página (decisão P8). Teto adotado pelo POLVO: a documentação oficial consultada não informa
+    // duração nem tamanho máximos (docs/integracoes.md §8.10, NÃO VERIFICADO); a rede recusa o que passar do dela.
+    maxDurationSeconds: 240 * 60,
+    warnDurationSeconds: FACEBOOK_REEL_MAX_SECONDS,
+    maxSizeBytes: 10 * GB,
     dailyLimitPerProfile: 30,
     missingMetrics: ['saves'],
     writingGuide:
@@ -381,7 +386,9 @@ export function checkMediaCompatibility(
     warnings.push(
       destination === 'TIKTOK_VIDEO'
         ? `Vídeos acima de ${minutes(rules.warnDurationSeconds)} só são aceitos em algumas contas do TikTok`
-        : `Vídeos acima de ${minutes(rules.warnDurationSeconds)} exigem canal verificado no YouTube`,
+        : destination === 'FACEBOOK_REELS'
+          ? `Vídeos acima de ${minutes(rules.warnDurationSeconds)} saem como vídeo comum da Página, não como Reel`
+          : `Vídeos acima de ${minutes(rules.warnDurationSeconds)} exigem canal verificado no YouTube`,
     );
   }
   if (rules.maxSizeBytes !== null && media.sizeBytes > rules.maxSizeBytes) {

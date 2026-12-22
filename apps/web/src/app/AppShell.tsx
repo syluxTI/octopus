@@ -1,5 +1,5 @@
 import { FlaskConical, LogOut, Menu as MenuIcon, Palette, UserRound } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import {
   AppHeader,
@@ -18,6 +18,7 @@ import {
   PillNav,
   Select,
   SidePanel,
+  type PillNavItem,
 } from '@/design-system';
 import { useCurrentUser, useLogout, useSession, useSwitchWorkspace } from '@/features/auth/session';
 import { useDraftUnloadGuard } from '@/features/publish/draft-guard';
@@ -27,8 +28,18 @@ import { isDevelopment } from '@/lib/env';
 import { RealtimeProvider } from '@/lib/RealtimeProvider';
 import { useAppConfig } from '@/lib/use-app-config';
 import { ROLE_LABELS, type WorkspaceRef } from '@polvo/shared';
-import { MAIN_NAV } from './nav-config';
+import { useCommentSummary } from '@/features/comments/queries';
+import { MAIN_NAV, pendingCommentsText } from './nav-config';
+import { NavCount } from './NavCount';
 import { HOME_PATH, PATHS } from './paths';
+
+/**
+ * Comentários esperando uma decisão na área ativa (GET /comments/summary). A contagem se atualiza sozinha pelo
+ * evento `comment.updated` (a consulta fica sob a raiz `comments`).
+ */
+function usePendingComments(): number {
+  return useCommentSummary().data?.pending ?? 0;
+}
 
 /**
  * ADMIN: escolhe a área de trabalho em que opera (lista de GET /workspaces). A área ativa vem da casca, e não de uma
@@ -147,10 +158,11 @@ interface NavDrawerProps {
   onOpenChange: (open: boolean) => void;
   isAdmin: boolean;
   activeWorkspace: WorkspaceRef | null;
+  pendingComments: number;
 }
 
-/** Menu lateral (botão circular do cabeçalho): as cinco abas em lista e, no celular, a troca de área. */
-function NavDrawer({ open, onOpenChange, isAdmin, activeWorkspace }: NavDrawerProps) {
+/** Menu lateral (botão circular do cabeçalho): as abas em lista e, no celular, a troca de área. */
+function NavDrawer({ open, onOpenChange, isAdmin, activeWorkspace, pendingComments }: NavDrawerProps) {
   const close = () => onOpenChange(false);
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
@@ -174,6 +186,14 @@ function NavDrawer({ open, onOpenChange, isAdmin, activeWorkspace }: NavDrawerPr
                   {item.icon}
                 </span>
                 {item.label}
+                {item.to === PATHS.comments && pendingComments > 0 ? (
+                  <>
+                    <span aria-hidden="true" className="contents">
+                      <NavCount count={pendingComments} className="ml-auto" />
+                    </span>
+                    <span className="sr-only">: {pendingCommentsText(pendingComments)}</span>
+                  </>
+                ) : null}
               </NavLink>
             </li>
           ))}
@@ -198,16 +218,47 @@ function NavDrawer({ open, onOpenChange, isAdmin, activeWorkspace }: NavDrawerPr
 }
 
 /**
- * Casca autenticada: cabeçalho de três zonas (menu + logotipo · cinco abas em pílulas · área de trabalho e
+ * Casca autenticada: cabeçalho de três zonas (menu + logotipo · abas em pílulas · área de trabalho e
  * perfil), conteúdo da aba e a conexão de tempo real da área ativa. No celular as abas viram barra rolável.
  */
 export function AppShell() {
+  const { activeWorkspace } = useSession();
+  return (
+    <RealtimeProvider enabled workspaceId={activeWorkspace?.id}>
+      <ShellContent />
+    </RealtimeProvider>
+  );
+}
+
+/** O conteúdo da casca, já dentro do tempo real (a contagem do selo sabe se os eventos estão chegando). */
+function ShellContent() {
   const { isAdmin, activeWorkspace } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  const pendingComments = usePendingComments();
+  // O selo entra junto do ícone da aba (a pílula o mostra depois do rótulo); o texto falado fica no aviso abaixo.
+  const navItems = useMemo<readonly PillNavItem[]>(
+    () =>
+      pendingComments > 0
+        ? MAIN_NAV.map((item) =>
+            item.to === PATHS.comments
+              ? {
+                  ...item,
+                  icon: (
+                    <>
+                      {item.icon}
+                      <NavCount count={pendingComments} />
+                    </>
+                  ),
+                }
+              : item,
+          )
+        : MAIN_NAV,
+    [pendingComments],
+  );
   // Vale em qualquer aba: o rascunho de Publicar continua na memória enquanto a pessoa navega pelo sistema.
   useDraftUnloadGuard();
   return (
-    <RealtimeProvider enabled workspaceId={activeWorkspace?.id}>
+    <>
       <AtmosphericBackground />
       <a
         href="#conteudo"
@@ -224,7 +275,7 @@ export function AppShell() {
             </Link>
           </>
         }
-        nav={<PillNav items={MAIN_NAV} label="Abas do sistema" scrollable className="max-lg:px-page" />}
+        nav={<PillNav items={navItems} label="Abas do sistema" scrollable className="max-lg:px-page" />}
         utilities={
           <>
             {isAdmin ? <WorkspaceSwitcher activeWorkspace={activeWorkspace} className="max-sm:hidden" /> : null}
@@ -238,7 +289,17 @@ export function AppShell() {
         <Outlet key={activeWorkspace?.id ?? 'sem-area'} />
       </main>
       <SimulationNotice />
-      <NavDrawer open={menuOpen} onOpenChange={setMenuOpen} isAdmin={isAdmin} activeWorkspace={activeWorkspace} />
-    </RealtimeProvider>
+      {/* A contagem do selo, para leitores de tela (o selo dentro da aba é só visual). */}
+      <p role="status" data-part="pending-comments" className="sr-only">
+        {pendingComments > 0 ? pendingCommentsText(pendingComments) : ''}
+      </p>
+      <NavDrawer
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        isAdmin={isAdmin}
+        activeWorkspace={activeWorkspace}
+        pendingComments={pendingComments}
+      />
+    </>
   );
 }

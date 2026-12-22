@@ -34,7 +34,7 @@ import {
  *   scopes                 `scope` da resposta (concedidos, separados por espaço); se faltar, os pedidos.
  *
  * ESCOPOS: enviar vídeo (`youtube.upload`), ler canal e estatísticas (`youtube.readonly`) e relatórios
- * (`yt-analytics.readonly`). Sem `youtube.force-ssl`, que só serve para comentários.
+ * (`yt-analytics.readonly`). Onda 6: `youtube.force-ssl`, para ler e responder comentários.
  *
  * PKCE: a doc não prevê para o fluxo de servidor web. `accountHint`: o Google tem `login_hint`, mas ele só aceita
  * e-mail ou o identificador `sub` da conta Google, e o POLVO guarda o id do canal; por isso a dica é ignorada.
@@ -50,6 +50,8 @@ export const YOUTUBE_OAUTH_SCOPES = [
   'https://www.googleapis.com/auth/youtube.upload',
   'https://www.googleapis.com/auth/youtube.readonly',
   'https://www.googleapis.com/auth/yt-analytics.readonly',
+  // Onda 6: ler e responder comentários (`commentThreads.list` / `comments.insert` — §4.7).
+  'https://www.googleapis.com/auth/youtube.force-ssl',
 ] as const;
 
 const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';

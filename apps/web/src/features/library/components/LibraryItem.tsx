@@ -4,7 +4,13 @@ import { useId } from 'react';
 import { Link } from 'react-router';
 import { publishReusePath } from '@/app/paths';
 import { Button, Card, cn, formatDateTime, NetworkBadge } from '@/design-system';
-import { PublicationSituation, PublicationThumb, TargetCountsSummary } from '@/features/publications';
+import {
+  isMediaPurged,
+  MEDIA_PURGED_REUSE_REASON,
+  PublicationSituation,
+  PublicationThumb,
+  TargetCountsSummary,
+} from '@/features/publications';
 import { excerptOf, hasOwnMoment } from '../library-view';
 
 export interface LibraryItemProps {
@@ -24,7 +30,9 @@ export interface LibraryItemProps {
  */
 export function LibraryItem({ publication, now, detailSearch, selected }: LibraryItemProps) {
   const titleId = useId();
+  const reuseReasonId = useId();
   const name = publication.media.originalName;
+  const purged = isMediaPurged(publication.media);
   const networks = [...new Set(publication.destinations.map((destination) => DESTINATION_NETWORK[destination]))];
   const destinations = publication.destinations.map((destination) => DESTINATION_LABELS[destination]);
 
@@ -78,13 +86,33 @@ export function LibraryItem({ publication, now, detailSearch, selected }: Librar
           </span>
         </div>
         <TargetCountsSummary counts={publication.counts} label={`Entregas de ${name}`} className="mt-2" />
-        <div className="mt-auto flex justify-end pt-3">
-          {/* Acima da área do link do cartão. */}
-          <Button asChild size="sm" variant="secondary" leftIcon={<Repeat2 />} className="relative z-10 bg-card">
-            <Link to={publishReusePath(publication.id)} aria-label={`Reutilizar ${name} em nova publicação`}>
-              Reutilizar
-            </Link>
-          </Button>
+        <div className="mt-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 pt-3">
+          {purged ? (
+            <>
+              {/* Arquivo removido para liberar espaço (decisão P6): o histórico continua, reutilizar não. */}
+              <p id={reuseReasonId} data-part="media-purged" className="micro-meta min-w-0 flex-1 text-fg-muted">
+                {MEDIA_PURGED_REUSE_REASON}
+              </p>
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Repeat2 />}
+                disabled
+                aria-label={`Reutilizar ${name} em nova publicação`}
+                aria-describedby={reuseReasonId}
+                className="relative z-10 bg-card"
+              >
+                Reutilizar
+              </Button>
+            </>
+          ) : (
+            /* Acima da área do link do cartão. */
+            <Button asChild size="sm" variant="secondary" leftIcon={<Repeat2 />} className="relative z-10 bg-card">
+              <Link to={publishReusePath(publication.id)} aria-label={`Reutilizar ${name} em nova publicação`}>
+                Reutilizar
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
     </Card>

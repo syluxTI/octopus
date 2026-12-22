@@ -30,12 +30,14 @@ describe('InstagramOAuthProvider', () => {
       client_id: 'ig-app-1',
       redirect_uri: REDIRECT,
       response_type: 'code',
-      scope: 'instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights',
+      scope:
+        'instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights,instagram_business_manage_comments',
       state: 'estado-1',
     });
     expect(provider.usesPkce).toBe(false);
     expect(provider.scopes).toEqual(INSTAGRAM_OAUTH_SCOPES);
-    expect(provider.scopes.join(',')).not.toContain('comments');
+    // Onda 6: comentários.
+    expect(provider.scopes).toContain('instagram_business_manage_comments');
   });
 
   it('troca o código pelo token curto e este pelo de longa duração', async () => {

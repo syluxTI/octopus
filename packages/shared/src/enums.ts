@@ -206,3 +206,32 @@ export const ERROR_KIND_LABELS: Record<ErrorKind, string> = {
   PERMISSION: 'Permissão ausente',
   UNKNOWN: 'Erro inesperado',
 };
+
+// ── Comentários (Onda 6) ────────────────────────────────────────────────────
+/** Redes cuja API oficial lê e responde comentários. O TikTok não oferece (docs/integracoes.md §3.7). */
+export const COMMENT_NETWORKS = ['INSTAGRAM', 'FACEBOOK', 'YOUTUBE'] as const satisfies readonly Network[];
+export type CommentNetwork = (typeof COMMENT_NETWORKS)[number];
+export function supportsComments(network: Network): network is CommentNetwork {
+  return (COMMENT_NETWORKS as readonly Network[]).includes(network);
+}
+
+/**
+ * Situação de um comentário coletado (modo "sugerir e aprovar": nada é respondido sem uma pessoa aprovar).
+ * NEW (coletado, sem sugestão) · SUGGESTED (a IA sugeriu uma resposta; aguarda aprovação) · SENDING (aprovado; na
+ * fila de envio) · REPLIED (resposta publicada na rede) · IGNORED (a pessoa decidiu não responder) · BLOCKED (bateu
+ * na lista de bloqueio: sem sugestão da IA) · FAILED (a rede recusou a resposta; ver `errorMessage`).
+ */
+export const COMMENT_STATUSES = ['NEW', 'SUGGESTED', 'SENDING', 'REPLIED', 'IGNORED', 'BLOCKED', 'FAILED'] as const;
+export const commentStatusSchema = z.enum(COMMENT_STATUSES);
+export type CommentStatus = z.infer<typeof commentStatusSchema>;
+export const COMMENT_STATUS_LABELS: Record<CommentStatus, string> = {
+  NEW: 'Novo',
+  SUGGESTED: 'Resposta sugerida',
+  SENDING: 'Enviando resposta',
+  REPLIED: 'Respondido',
+  IGNORED: 'Ignorado',
+  BLOCKED: 'Bloqueado',
+  FAILED: 'Com erro',
+};
+/** Situações que ainda pedem uma decisão da pessoa (a caixa "Pendentes" da tela). */
+export const COMMENT_PENDING_STATUSES: readonly CommentStatus[] = ['NEW', 'SUGGESTED', 'FAILED'];

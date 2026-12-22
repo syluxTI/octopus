@@ -1,5 +1,5 @@
 import { idSchema, type Destination, type PublicationDetail } from '@polvo/shared';
-import { CalendarClock, Repeat2, SearchX } from 'lucide-react';
+import { CalendarClock, FileX2, Repeat2, SearchX } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { publishReusePath } from '@/app/paths';
@@ -14,8 +14,13 @@ import {
 } from '@/design-system';
 import {
   destinationText,
+  isMediaPurged,
+  MEDIA_PURGED_MESSAGE,
+  MEDIA_PURGED_REUSE_REASON,
+  PublicationOptionsNote,
   PublicationSituation,
   PublicationTargets,
+  PublicationThumb,
   TargetCountsSummary,
   usePublication,
 } from '@/features/publications';
@@ -122,6 +127,57 @@ interface DetailBodyProps {
   onDismissNotice: () => void;
 }
 
+/**
+ * Prévia do vídeo. Arquivo removido para liberar espaço (decisão P6: `purgedAt`, ou 410 MEDIA_PURGED ao reproduzir):
+ * fica a miniatura e, no lugar do player, o aviso.
+ */
+function MediaPreview({ media }: { media: PublicationDetail['media'] }) {
+  // Guardado por vídeo: o player de outra publicação começa do zero.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [goneSrc, setGoneSrc] = useState<string | null>(null);
+  const purged = isMediaPurged(media) || goneSrc === media.contentUrl;
+
+  if (purged) {
+    return (
+      <div data-part="media-purged" className="flex w-32 shrink-0 flex-col gap-2 sm:w-44">
+        <PublicationThumb media={media} className="w-full rounded-inner sm:w-full" />
+        <p role="note" className="micro-meta flex items-start gap-1.5 text-fg-secondary">
+          <FileX2 aria-hidden="true" className="mt-px size-3.5 shrink-0 stroke-[1.75]" />
+          <span className="min-w-0">{MEDIA_PURGED_MESSAGE}</span>
+        </p>
+      </div>
+    );
+  }
+
+  /** O player não diz por que falhou: pergunta à API se foi 410 MEDIA_PURGED (o aviso do tempo real pode ter se perdido). */
+  const onError = () => {
+    const src = media.contentUrl;
+    if (failedSrc === src) return;
+    setFailedSrc(src);
+    void fetch(src, { method: 'GET', headers: { Range: 'bytes=0-0' }, credentials: 'include' })
+      .then(async (response) => {
+        if (response.status !== 410) return;
+        const body: unknown = await response.json().catch(() => null);
+        const code = body && typeof body === 'object' && 'code' in body ? body.code : undefined;
+        if (code === undefined || code === 'MEDIA_PURGED') setGoneSrc(src);
+      })
+      .catch(() => undefined);
+  };
+
+  return (
+    <video
+      controls
+      playsInline
+      preload="metadata"
+      src={media.contentUrl}
+      {...(media.thumbnailUrl ? { poster: media.thumbnailUrl } : {})}
+      aria-label={`Prévia de ${media.originalName}`}
+      className="aspect-[9/16] w-32 shrink-0 rounded-inner bg-dark object-contain sm:w-44"
+      onError={onError}
+    />
+  );
+}
+
 function DetailBody({ publication, now, refreshError, onRefresh, notice, onDismissNotice }: DetailBodyProps) {
   const { media } = publication;
   const name = media.originalName;
@@ -145,15 +201,7 @@ function DetailBody({ publication, now, refreshError, onRefresh, notice, onDismi
       ) : null}
 
       <div className="flex items-start gap-4">
-        <video
-          controls
-          playsInline
-          preload="metadata"
-          src={media.contentUrl}
-          {...(media.thumbnailUrl ? { poster: media.thumbnailUrl } : {})}
-          aria-label={`Prévia de ${name}`}
-          className="aspect-[9/16] w-32 shrink-0 rounded-inner bg-dark object-contain sm:w-44"
-        />
+        <MediaPreview key={media.id} media={media} />
         <div className="micro-meta min-w-0 flex-1 text-fg-muted">
           <dl data-part="facts" className="grid gap-3">
             <div>
@@ -182,6 +230,7 @@ function DetailBody({ publication, now, refreshError, onRefresh, notice, onDismi
               </dd>
             </div>
           </dl>
+          <PublicationOptionsNote publication={publication} className="mt-3" />
           <p className="mt-3">Datas e horas no horário de Brasília.</p>
         </div>
       </div>
@@ -216,6 +265,7 @@ export function LibraryDetailPanel({ itemId, onClose }: LibraryDetailPanelProps)
   const [rescheduleFor, setRescheduleFor] = useState<string | null>(null);
   // Aviso da recusa de alterar a data, preso à publicação em que aconteceu.
   const [notice, setNotice] = useState<{ id: string; message: string } | null>(null);
+  const reuseReasonId = useId();
 
   const publication = detail.data && detail.data.id === validId ? detail.data : undefined;
   const missing = itemId !== null && (validId === null || (!publication && isMissingPublication(detail.error)));
@@ -281,11 +331,28 @@ export function LibraryDetailPanel({ itemId, onClose }: LibraryDetailPanelProps)
                 Alterar data e hora
               </Button>
             ) : null}
-            <Button asChild variant="primary" leftIcon={<Repeat2 />}>
-              <Link to={publishReusePath(publication.id)} aria-label="Reutilizar em nova publicação">
-                Reutilizar
-              </Link>
-            </Button>
+            {isMediaPurged(publication.media) ? (
+              <div className="flex min-w-0 flex-col items-end gap-1">
+                <Button
+                  variant="primary"
+                  leftIcon={<Repeat2 />}
+                  disabled
+                  aria-label="Reutilizar em nova publicação"
+                  aria-describedby={reuseReasonId}
+                >
+                  Reutilizar
+                </Button>
+                <p id={reuseReasonId} className="micro-meta text-right text-fg-muted">
+                  {MEDIA_PURGED_REUSE_REASON}
+                </p>
+              </div>
+            ) : (
+              <Button asChild variant="primary" leftIcon={<Repeat2 />}>
+                <Link to={publishReusePath(publication.id)} aria-label="Reutilizar em nova publicação">
+                  Reutilizar
+                </Link>
+              </Button>
+            )}
           </>
         ) : undefined
       }

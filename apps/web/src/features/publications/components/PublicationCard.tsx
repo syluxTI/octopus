@@ -1,7 +1,8 @@
 import { appDay, type PublicationDetail } from '@polvo/shared';
 import { memo, useId } from 'react';
 import { Card } from '@/design-system';
-import { excerptOf, type TargetFilter } from '../tracking';
+import { excerptOf, isMediaPurged, MEDIA_PURGED_MESSAGE, type TargetFilter } from '../tracking';
+import { PublicationOptionsNote } from './PublicationOptionsNote';
 import { PublicationSituation } from './PublicationSituation';
 import { PublicationTargets } from './PublicationTargets';
 import { PublicationThumb } from './PublicationThumb';
@@ -50,6 +51,12 @@ export const PublicationCard = memo(
               {excerptOf(publication.baseText)}
             </p>
             <PublicationSituation publication={publication} now={now} className="mt-2.5" />
+            <PublicationOptionsNote publication={publication} className="mt-2" />
+            {isMediaPurged(publication.media) ? (
+              <p data-part="media-purged" className="micro-meta mt-2 text-fg-muted">
+                {MEDIA_PURGED_MESSAGE}
+              </p>
+            ) : null}
             <TargetCountsSummary counts={publication.counts} label={`Entregas de ${name}`} className="mt-2" />
           </div>
         </div>

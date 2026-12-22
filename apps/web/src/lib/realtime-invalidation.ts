@@ -17,6 +17,8 @@ export const REALTIME_INVALIDATIONS: Record<RealtimeEventType, readonly QueryDom
   'media.updated': ['media', 'publications'],
   // Métricas novas: o Dashboard recarrega.
   'metrics.updated': ['dashboard'],
+  // Comentário coletado, sugerido, respondido, ignorado ou com erro: a aba Comentários e o selo do menu.
+  'comment.updated': ['comments'],
 };
 
 /** Domínios que o tempo real nunca derruba: sessão e configuração têm o próprio ciclo. */

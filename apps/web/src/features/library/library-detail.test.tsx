@@ -25,6 +25,7 @@ import {
   CANCELADA,
   depoimento,
   DEPOIMENTO,
+  depoimentoPurged,
   libraryPublications,
   oferta,
   OFERTA,
@@ -230,6 +231,112 @@ describe('Biblioteca — detalhe (RF-23)', () => {
     fail = false;
     await user.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
     expect(await detailPanel(OFERTA)).toBeInTheDocument();
+  });
+});
+
+describe('Biblioteca — vídeo com o arquivo removido (P6)', () => {
+  const NOTICE = 'O arquivo deste vídeo foi removido para liberar espaço; o histórico e os números continuam.';
+
+  it('no lugar do player fica a miniatura com o aviso; "Reutilizar" desabilitado com o motivo; o resto continua', async () => {
+    const purged = depoimentoPurged();
+    await openLibrary({
+      route: libraryItemPath(ID.depoimento),
+      publications: libraryPublications().map((item) => (item.id === purged.id ? purged : item)),
+    });
+    const panel = await detailPanel(DEPOIMENTO);
+
+    expect(within(panel).queryByLabelText(`Prévia de ${DEPOIMENTO}`)).not.toBeInTheDocument();
+    expect(panel.querySelector('video')).not.toBeInTheDocument();
+    const gone = panel.querySelector('[data-part="media-purged"]') as HTMLElement;
+    expect(gone).toHaveTextContent(NOTICE);
+    expect(gone.querySelector('img')).toHaveAttribute('src', purged.media.thumbnailUrl);
+
+    expect(within(panel).queryByRole('link', { name: 'Reutilizar em nova publicação' })).not.toBeInTheDocument();
+    const reuse = within(panel).getByRole('button', { name: 'Reutilizar em nova publicação' });
+    expect(reuse).toBeDisabled();
+    expect(reuse).toHaveAccessibleDescription(
+      'Não dá para reutilizar: o arquivo deste vídeo foi removido para liberar espaço.',
+    );
+    // Histórico e links dos posts continuam.
+    expect(pill(panel)).toBe('Publicada');
+    expect(
+      within(panel).getByRole('link', { name: 'Ver post de Clínica Aurora no Instagram (nova aba)' }),
+    ).toHaveAttribute('href', POST_URL);
+  });
+
+  it('o player falha e a API responde 410 MEDIA_PURGED: troca o player pelo aviso', async () => {
+    const calls: string[] = [];
+    server.use(
+      http.get(`*${API}/media/:id/content`, ({ request }) => {
+        calls.push(request.headers.get('range') ?? '');
+        return apiError(410, 'MEDIA_PURGED', 'O arquivo deste vídeo foi removido para liberar espaço.');
+      }),
+    );
+    await openLibrary({ route: libraryItemPath(ID.depoimento) });
+    const panel = await detailPanel(DEPOIMENTO);
+    const video = within(panel).getByLabelText(`Prévia de ${DEPOIMENTO}`);
+
+    fireEvent.error(video);
+
+    await waitFor(() => expect(panel.querySelector('[data-part="media-purged"]')).toHaveTextContent(NOTICE));
+    expect(panel.querySelector('video')).not.toBeInTheDocument();
+    // Pergunta uma vez só, pedindo um byte.
+    expect(calls).toEqual(['bytes=0-0']);
+  });
+
+  it('falha do player por outro motivo (rede, formato) não vira aviso de arquivo removido', async () => {
+    server.use(http.get(`*${API}/media/:id/content`, () => new HttpResponse(null, { status: 206 })));
+    await openLibrary({ route: libraryItemPath(ID.depoimento) });
+    const panel = await detailPanel(DEPOIMENTO);
+
+    fireEvent.error(within(panel).getByLabelText(`Prévia de ${DEPOIMENTO}`));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    expect(panel.querySelector('[data-part="media-purged"]')).not.toBeInTheDocument();
+    expect(within(panel).getByLabelText(`Prévia de ${DEPOIMENTO}`)).toBeInTheDocument();
+  });
+});
+
+describe('Biblioteca — opções da publicação e texto próprio (P2)', () => {
+  it('o detalhe indica a variação por perfil e o intervalo, a hora prevista e o texto próprio da entrega', async () => {
+    const user = setupUser();
+    const base = bastidores();
+    const [firstTarget, ...others] = base.targets;
+    if (!firstTarget) throw new Error('a agendada do cenário não tem entregas');
+    const varied: PublicationDetail = {
+      ...base,
+      varyTextPerProfile: true,
+      staggerMinutes: 15,
+      targets: [
+        { ...firstTarget, dueAt: '2026-12-03T12:15:00.000Z', text: { title: null, body: 'Bastidores, na versão deste perfil' } },
+        ...others,
+      ],
+    };
+    await openLibrary({
+      route: libraryItemPath(ID.bastidores),
+      publications: libraryPublications().map((item) => (item.id === varied.id ? varied : item)),
+    });
+    const panel = await detailPanel(BASTIDORES);
+
+    const options = within(panel).getByRole('list', { name: 'Opções desta publicação' });
+    expect(within(options).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Texto diferente em cada perfil',
+      'Intervalo de 15 minutos entre perfis da mesma rede',
+    ]);
+
+    const row = targetRow(firstTarget.id);
+    // 12:15 UTC = 09:15 em Brasília, no dia seguinte ao "agora" dos testes.
+    expect(row).toHaveTextContent('amanhã às 09:15');
+    expect(row).toHaveTextContent('Texto próprio deste perfil');
+    await user.click(within(row).getByRole('button', { name: /^Ver o texto próprio de / }));
+    expect(within(row).getByText('Bastidores, na versão deste perfil')).toBeVisible();
+  });
+
+  it('publicação sem as opções não mostra nada a mais', async () => {
+    await openLibrary({ route: libraryItemPath(ID.depoimento) });
+    const panel = await detailPanel(DEPOIMENTO);
+    expect(within(panel).queryByRole('list', { name: 'Opções desta publicação' })).not.toBeInTheDocument();
+    expect(panel.querySelector('[data-part="own-text"]')).not.toBeInTheDocument();
   });
 });
 

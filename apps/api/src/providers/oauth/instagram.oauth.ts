@@ -42,6 +42,8 @@ export const INSTAGRAM_OAUTH_SCOPES = [
   'instagram_business_basic',
   'instagram_business_content_publish',
   'instagram_business_manage_insights',
+  // Onda 6: ler e responder comentários (docs/integracoes.md §1.7).
+  'instagram_business_manage_comments',
 ] as const;
 
 const AUTHORIZE_URL = 'https://www.instagram.com/oauth/authorize';

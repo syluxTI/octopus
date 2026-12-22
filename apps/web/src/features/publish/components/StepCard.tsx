@@ -5,7 +5,16 @@ import { Card, cn, InlineAlert } from '@/design-system';
 import { STEP_DOM_ID, stepTitleId, type ServerProblem, type StepId } from '../publish-model';
 
 /** Recusa do servidor mostrada dentro do passo a que ela se refere. */
-export function ServerProblems({ problems, onDismiss }: { problems: readonly ServerProblem[]; onDismiss: () => void }) {
+export function ServerProblems({
+  problems,
+  onDismiss,
+  onPublishWithoutVariation,
+}: {
+  problems: readonly ServerProblem[];
+  onDismiss: () => void;
+  /** Publica de novo sem o texto diferente em cada perfil (recusas da IA ao criar). */
+  onPublishWithoutVariation?: (() => void) | undefined;
+}) {
   if (problems.length === 0) return null;
   return (
     <div className="mb-4 flex flex-col gap-2">
@@ -26,6 +35,11 @@ export function ServerProblems({ problems, onDismiss }: { problems: readonly Ser
                 Abrir Conexões
               </Link>
             ) : null}
+            {problem.withoutVariation && onPublishWithoutVariation ? (
+              <button type="button" className="font-semibold underline" onClick={onPublishWithoutVariation}>
+                Publicar sem a variação
+              </button>
+            ) : null}
             <button type="button" className="font-semibold underline" onClick={onDismiss}>
               Fechar aviso
             </button>
@@ -45,6 +59,8 @@ export interface StepCardProps {
   action?: ReactNode;
   problems: readonly ServerProblem[];
   onDismissProblems: () => void;
+  /** Ver `ServerProblems`. */
+  onPublishWithoutVariation?: (() => void) | undefined;
   children: ReactNode;
   className?: string;
 }
@@ -53,7 +69,18 @@ export interface StepCardProps {
  * Cartão de um passo da aba Publicar: número no círculo do topo esquerdo, ação no topo direito (anatomia do
  * guia §5.1) e, antes do conteúdo, o que o servidor recusou neste passo.
  */
-export function StepCard({ step, number, title, description, action, problems, onDismissProblems, children, className }: StepCardProps) {
+export function StepCard({
+  step,
+  number,
+  title,
+  description,
+  action,
+  problems,
+  onDismissProblems,
+  onPublishWithoutVariation,
+  children,
+  className,
+}: StepCardProps) {
   const titleId = stepTitleId(step);
   return (
     <Card
@@ -78,7 +105,11 @@ export function StepCard({ step, number, title, description, action, problems, o
         </div>
         {action ? <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
       </div>
-      <ServerProblems problems={problems} onDismiss={onDismissProblems} />
+      <ServerProblems
+        problems={problems}
+        onDismiss={onDismissProblems}
+        onPublishWithoutVariation={onPublishWithoutVariation}
+      />
       {children}
     </Card>
   );

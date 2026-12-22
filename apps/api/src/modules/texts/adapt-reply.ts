@@ -47,16 +47,12 @@ const draftSchema = z.object({ title: z.string().nullish(), body: z.string() });
 const replySchema = z.record(z.string(), z.unknown());
 
 /**
- * Lê a resposta do modelo e devolve o texto de cada destino que veio aproveitável (destino ausente ou com
- * texto vazio fica fora do mapa: quem chama decide pedir correção).
+ * Confere como o modelo parou e devolve o objeto JSON da resposta (saída estruturada), sem interpretar os campos.
  *
  * `stop_reason` é conferido ANTES de olhar o conteúdo: recusa (`refusal`) e corte por teto (`max_tokens`) chegam
  * com HTTP 200 e conteúdo vazio ou pela metade, e não são respostas.
  */
-export function readAdaptReply(
-  message: AiMessage,
-  destinations: readonly Destination[],
-): Map<Destination, DraftText> {
+export function readReplyObject(message: AiMessage): Record<string, unknown> {
   if (message.stop_reason === 'refusal') {
     throw new AiFailure('refusal', { refusalCategory: message.stop_details?.category ?? null });
   }
@@ -76,12 +72,29 @@ export function readAdaptReply(
   }
   const reply = replySchema.safeParse(json);
   if (!reply.success) throw new AiFailure('invalid_output');
+  return reply.data;
+}
 
+/** Um campo da resposta como rascunho de texto; null quando não veio, veio fora do formato ou veio vazio. */
+export function readDraft(value: unknown): DraftText | null {
+  const draft = draftSchema.safeParse(value);
+  if (!draft.success || draft.data.body.trim() === '') return null;
+  return { title: draft.data.title?.trim() || null, body: draft.data.body.trim() };
+}
+
+/**
+ * Lê a resposta do modelo e devolve o texto de cada destino que veio aproveitável (destino ausente ou com
+ * texto vazio fica fora do mapa: quem chama decide pedir correção).
+ */
+export function readAdaptReply(
+  message: AiMessage,
+  destinations: readonly Destination[],
+): Map<Destination, DraftText> {
+  const reply = readReplyObject(message);
   const drafts = new Map<Destination, DraftText>();
   for (const destination of destinations) {
-    const draft = draftSchema.safeParse(reply.data[destination]);
-    if (!draft.success || draft.data.body.trim() === '') continue;
-    drafts.set(destination, { title: draft.data.title?.trim() || null, body: draft.data.body.trim() });
+    const draft = readDraft(reply[destination]);
+    if (draft) drafts.set(destination, draft);
   }
   return drafts;
 }

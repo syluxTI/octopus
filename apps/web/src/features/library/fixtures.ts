@@ -184,6 +184,19 @@ export const cancelada = (): PublicationDetail =>
   });
 
 /** O histórico padrão dos testes, do mais recente para o mais antigo. */
+/** A publicada cujo vídeo teve o ARQUIVO removido para liberar espaço (decisão P6): a miniatura continua. */
+export const depoimentoPurged = (): PublicationDetail => {
+  const base = depoimento();
+  return {
+    ...base,
+    media: {
+      ...base.media,
+      thumbnailUrl: `/api/v1/media/${base.media.id}/thumbnail?v=3`,
+      purgedAt: '2026-12-01T06:00:00.000Z',
+    },
+  };
+};
+
 export const libraryPublications = (): PublicationDetail[] => [
   promo(),
   bastidores(),

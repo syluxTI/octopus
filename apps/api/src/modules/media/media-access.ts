@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { GLOBAL_PREFIX } from '../../app.setup.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { StorageService } from '../../infra/storage/storage.service.js';
+import { StorageError } from '../../infra/storage/storage.types.js';
 import type { PublishMedia } from '../../providers/provider.types.js';
 
 /**
@@ -24,6 +25,28 @@ export function mediaThumbnailUrl(asset: {
   return `/${GLOBAL_PREFIX}/media/${asset.id}/thumbnail?v=${asset.updatedAt.getTime().toString(36)}`;
 }
 
+/**
+ * O ARQUIVO do vídeo foi removido para liberar espaço (decisão P6, `MediaAsset.purgedAt`). É o erro que sai de
+ * `openStream`/`getPublicUrl` quando a remoção acontece DEPOIS de `forPublishing` ter aberto o vídeo (a entrega
+ * já estava em andamento). Não adianta tentar de novo: quem publica deve encerrar a entrega como erro de
+ * conteúdo, com `message` (texto pronto para o usuário). Reconheça por `instanceof MediaPurgedError` ou por
+ * `error.code === 'MEDIA_PURGED'`.
+ */
+export class MediaPurgedError extends Error {
+  readonly code = 'MEDIA_PURGED';
+
+  constructor(readonly mediaAssetId: string) {
+    super(
+      'O arquivo deste vídeo foi removido para liberar espaço e não pode mais ser publicado. ' +
+        'Envie o vídeo de novo e crie outra publicação.',
+    );
+    this.name = 'MediaPurgedError';
+  }
+}
+
+/** Por que `forPublishing` devolveu null (para quem publica montar o motivo da falha). */
+export type MediaUnavailableReason = 'NOT_FOUND' | 'NOT_READY' | 'PURGED';
+
 @Injectable()
 export class MediaAccess {
   constructor(
@@ -32,8 +55,9 @@ export class MediaAccess {
   ) {}
 
   /**
-   * Abre um vídeo para os adaptadores das redes. Devolve null se o vídeo não existe, não está READY ou está sem
-   * as propriedades lidas na validação. NÃO filtra por área de trabalho: quem chama chegou ao vídeo por uma
+   * Abre um vídeo para os adaptadores das redes. Devolve null se o vídeo não existe, não está READY, está sem
+   * as propriedades lidas na validação ou teve o arquivo removido para liberar espaço (`unavailableReason` diz
+   * qual foi o caso). NÃO filtra por área de trabalho: quem chama chegou ao vídeo por uma
    * entrega (o worker) e já está na área certa.
    */
   async forPublishing(mediaAssetId: string): Promise<PublishMedia | null> {
@@ -48,9 +72,10 @@ export class MediaAccess {
         width: true,
         height: true,
         storageKey: true,
+        purgedAt: true,
       },
     });
-    if (!asset || asset.status !== 'READY') return null;
+    if (!asset || asset.status !== 'READY' || asset.purgedAt) return null;
     if (asset.durationMs === null || asset.width === null || asset.height === null) return null;
 
     const { storageKey } = asset;
@@ -61,8 +86,45 @@ export class MediaAccess {
       durationMs: asset.durationMs,
       width: asset.width,
       height: asset.height,
-      openStream: async (range) => (await this.storage.getObjectStream(storageKey, range)).stream,
-      getPublicUrl: (ttlSeconds) => this.storage.getSignedReadUrl(storageKey, ttlSeconds),
+      openStream: async (range) => {
+        try {
+          return (await this.storage.getObjectStream(storageKey, range)).stream;
+        } catch (error) {
+          // O arquivo sumiu: se foi a limpeza por espaço, o erro diz isso (e não "arquivo não encontrado").
+          if (
+            error instanceof StorageError &&
+            error.code === 'NOT_FOUND' &&
+            (await this.isPurged(mediaAssetId))
+          ) {
+            throw new MediaPurgedError(mediaAssetId);
+          }
+          throw error;
+        }
+      },
+      getPublicUrl: async (ttlSeconds) => {
+        // O endereço assinado é montado sem consultar o bucket: sem esta conferência a rede receberia um link morto.
+        if (await this.isPurged(mediaAssetId)) throw new MediaPurgedError(mediaAssetId);
+        return this.storage.getSignedReadUrl(storageKey, ttlSeconds);
+      },
     };
+  }
+
+  /** Motivo de um vídeo não poder ser publicado, ou null se ele pode. */
+  async unavailableReason(mediaAssetId: string): Promise<MediaUnavailableReason | null> {
+    const asset = await this.prisma.mediaAsset.findUnique({
+      where: { id: mediaAssetId },
+      select: { status: true, purgedAt: true },
+    });
+    if (!asset) return 'NOT_FOUND';
+    if (asset.purgedAt) return 'PURGED';
+    return asset.status === 'READY' ? null : 'NOT_READY';
+  }
+
+  private async isPurged(mediaAssetId: string): Promise<boolean> {
+    const asset = await this.prisma.mediaAsset.findUnique({
+      where: { id: mediaAssetId },
+      select: { purgedAt: true },
+    });
+    return Boolean(asset?.purgedAt);
   }
 }

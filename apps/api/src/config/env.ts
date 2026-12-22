@@ -201,11 +201,44 @@ export const envSchema = z
     TOKEN_REFRESH_AHEAD_HOURS: int(24, 1, 24 * 30),
     /** De quanto em quanto tempo o worker procura contas com o acesso perto de vencer. */
     TOKEN_REFRESH_SCAN_SECONDS: int(300, 30, 3600),
+
+    // ── Espaço dos vídeos (decisão P6: guardar até o limite) ──
+    /**
+     * Teto do armazenamento de vídeos, em bytes (ex.: 10737418240 = 10 GB de um plano gratuito). 0 = sem teto: nada
+     * é removido sozinho. Ao passar de STORAGE_PURGE_AT_PERCENT do teto, o worker remove o ARQUIVO dos vídeos mais
+     * antigos cujas publicações já terminaram, até voltar a STORAGE_PURGE_TO_PERCENT. Histórico e miniatura ficam.
+     */
+    STORAGE_QUOTA_BYTES: int(0, 0),
+    STORAGE_PURGE_AT_PERCENT: int(90, 10, 100),
+    STORAGE_PURGE_TO_PERCENT: int(75, 5, 99),
+    /** Nunca remove arquivo de vídeo usado em publicação terminada há menos que isto (dias). */
+    STORAGE_PURGE_MIN_AGE_DAYS: int(7, 0, 3650),
+    STORAGE_PURGE_SCAN_MINUTES: int(30, 1, 24 * 60),
+
+    // ── Comentários (Onda 6) ──
+    /** Liga a coleta e a resposta de comentários no worker (cada área ainda precisa ligar em Configurações). */
+    COMMENTS_ENABLED: boolean(true),
+    /** Intervalo entre coletas dos comentários de uma mesma entrega, em minutos. */
+    COMMENTS_POLL_MINUTES: int(15, 1, 24 * 60),
+    /** Por quantos dias depois de publicada uma entrega tem os comentários coletados. */
+    COMMENTS_COLLECT_DAYS: int(30, 1, 365),
+    COMMENTS_CONCURRENCY: int(2, 1, 50),
+
+    // ── Páginas públicas (Privacidade, Termos, Exclusão de dados) e retornos das redes ──
+    /** Quem opera o serviço; aparece nas páginas públicas exigidas pelas plataformas. */
+    LEGAL_COMPANY_NAME: text('Sylux'),
+    /** E-mail público de contato para privacidade e exclusão de dados. */
+    LEGAL_CONTACT_EMAIL: optional(z.string().trim().toLowerCase().pipe(z.email())),
+    /** Aceita os avisos (webhooks) do TikTok em POST /api/v1/webhooks/tiktok; a assinatura usa o segredo do aplicativo. */
+    TIKTOK_WEBHOOK_ENABLED: boolean(true),
   })
   .superRefine((env, ctx) => {
     const fail = (name: string, message: string): void => {
       ctx.addIssue({ code: 'custom', path: [name], message });
     };
+    if (env.STORAGE_PURGE_TO_PERCENT >= env.STORAGE_PURGE_AT_PERCENT) {
+      fail('STORAGE_PURGE_TO_PERCENT', 'deve ser menor que STORAGE_PURGE_AT_PERCENT');
+    }
     if (env.SESSION_ABSOLUTE_HOURS < env.SESSION_IDLE_HOURS) {
       fail('SESSION_ABSOLUTE_HOURS', 'deve ser maior ou igual à inatividade');
     }

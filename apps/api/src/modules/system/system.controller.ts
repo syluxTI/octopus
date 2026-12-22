@@ -7,6 +7,8 @@ import {
   appConfigResponseSchema,
   type HealthResponse,
   healthResponseSchema,
+  type LegalInfoResponse,
+  legalInfoResponseSchema,
   type ReadinessResponse,
   readinessResponseSchema,
   ROLE_GROUPS,
@@ -18,11 +20,13 @@ import { Auth, Public, RawResponse, Roles } from '../../common/decorators/index.
 import { AppConfig } from '../../config/app-config.js';
 import { IntegrationSettings } from '../integrations/integration-settings.js';
 import { HealthService } from './health.service.js';
+import { StorageUsageService } from './storage-usage.service.js';
 import { StreamService } from './stream.service.js';
 
 class HealthResponseDto extends createZodDto(healthResponseSchema) {}
 class ReadinessResponseDto extends createZodDto(readinessResponseSchema) {}
 class AppConfigResponseDto extends createZodDto(appConfigResponseSchema) {}
+class LegalInfoResponseDto extends createZodDto(legalInfoResponseSchema) {}
 
 /** Contrato: packages/shared/src/contracts/system.ts. */
 @ApiTags('system')
@@ -33,6 +37,7 @@ export class SystemController {
     private readonly integrations: IntegrationSettings,
     private readonly healthService: HealthService,
     private readonly streams: StreamService,
+    private readonly storageUsage: StorageUsageService,
   ) {}
 
   /** O processo está de pé (não consulta dependências). */
@@ -66,7 +71,7 @@ export class SystemController {
   @Get('config')
   @Roles(...ROLE_GROUPS.ALL)
   @ZodResponse({ status: 200, type: AppConfigResponseDto, description: 'Configuração pública do servidor' })
-  appConfig(): AppConfigResponse {
+  async appConfig(): Promise<AppConfigResponse> {
     const { env } = this.config;
     return {
       appName: env.APP_NAME,
@@ -75,6 +80,26 @@ export class SystemController {
       simulation: env.PROVIDERS_SIMULATION,
       aiEnabled: this.integrations.ai.apiKey !== null,
       mediaMaxBytes: env.MEDIA_MAX_BYTES,
+      // O teto é do sistema inteiro, então o uso também (não é da área de trabalho ativa).
+      storage: await this.storageUsage.usage(),
+    };
+  }
+
+  /**
+   * Dados das páginas públicas de Privacidade, Termos e Exclusão de dados (exigidas pelas plataformas para
+   * aprovar os aplicativos). Sem sessão; vale o limite de requisições de anônimo, por IP. Só devolve o que já é
+   * público por natureza (nome do sistema, quem opera, contato e endereço).
+   */
+  @Get('public/legal')
+  @Public()
+  @ZodResponse({ status: 200, type: LegalInfoResponseDto, description: 'Dados das páginas legais públicas' })
+  legal(): LegalInfoResponse {
+    const { env } = this.config;
+    return {
+      appName: env.APP_NAME,
+      companyName: env.LEGAL_COMPANY_NAME,
+      contactEmail: env.LEGAL_CONTACT_EMAIL ?? null,
+      appUrl: env.APP_URL,
     };
   }
 

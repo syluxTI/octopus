@@ -8,7 +8,7 @@ import { getDraftStore, resetDraftStores, SPARE_TEXT } from '@/features/publish/
 import { hasPendingDraft } from '@/features/publish/draft-guard';
 import { getSelectedWorkspaceId, setSelectedWorkspaceId } from '@/lib/workspace';
 import { FakeEventSource } from '@/test/fake-event-source';
-import { accountFixture, configFixture, CSRF, sessionFixture, workspacesFixture, WS_HOME, WS_OTHER } from '@/test/fixtures';
+import { accountFixture, commentSummaryFixture, configFixture, CSRF, sessionFixture, workspacesFixture, WS_HOME, WS_OTHER } from '@/test/fixtures';
 import { renderApp } from '@/test/render';
 import { API, apiError, server } from '@/test/server';
 
@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe('casca autenticada', () => {
-  it('mostra as cinco abas na ordem do sistema, com a atual marcada', async () => {
+  it('mostra as abas na ordem do sistema (Comentários depois da Biblioteca), com a atual marcada', async () => {
     renderApp({ route: '/conexoes', session: 'CLIENT' });
     await screen.findByRole('heading', { level: 1, name: 'Conexões' });
     const nav = screen.getByRole('navigation', { name: 'Abas do sistema' });
@@ -51,6 +51,7 @@ describe('casca autenticada', () => {
       'Publicar',
       'Conexões',
       'Biblioteca',
+      'Comentários',
       'Configurações',
     ]);
     expect(within(nav).getByRole('link', { name: 'Conexões' })).toHaveAttribute('aria-current', 'page');
@@ -89,7 +90,7 @@ describe('casca autenticada', () => {
     expect(screen.getByRole('main')).toHaveAttribute('id', 'conteudo');
   });
 
-  it('o botão de menu abre a lista das cinco abas e fecha ao escolher', async () => {
+  it('o botão de menu abre a lista das abas e fecha ao escolher', async () => {
     const user = setupUser();
     const app = renderApp({ route: '/dashboard', session: 'CLIENT' });
     await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
@@ -101,6 +102,7 @@ describe('casca autenticada', () => {
       'Publicar',
       'Conexões',
       'Biblioteca',
+      'Comentários',
       'Configurações',
       'Design system',
     ]);
@@ -108,6 +110,44 @@ describe('casca autenticada', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Publicar' })).toBeInTheDocument();
     expect(where(app)).toBe('/publicar');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('selo de comentários pendentes', () => {
+  const pendingSummary = (count: number) =>
+    server.use(
+      http.get(`*${API}/comments/summary`, () =>
+        HttpResponse.json(commentSummaryFixture({ byStatus: { NEW: count, SUGGESTED: 0, SENDING: 0, REPLIED: 0, IGNORED: 0, BLOCKED: 0, FAILED: 0 } })),
+      ),
+    );
+
+  it('aparece na aba Comentários em qualquer tela, com o texto para leitores de tela', async () => {
+    pendingSummary(5);
+    renderApp({ route: '/dashboard', session: 'CLIENT' });
+    await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
+    const tab = within(screen.getByRole('navigation', { name: 'Abas do sistema' })).getByRole('link', { name: 'Comentários' });
+    await waitFor(() => expect(tab.querySelector('[data-part="nav-count"]')).toHaveTextContent('5'));
+    expect(document.querySelector('[data-part="pending-comments"]')).toHaveTextContent('5 comentários pendentes');
+    expect(tab).toHaveAttribute('href', '/comentarios');
+  });
+
+  it('acima de 99 mostra "99+" e também aparece no menu lateral', async () => {
+    const user = setupUser();
+    pendingSummary(140);
+    renderApp({ route: '/dashboard', session: 'CLIENT' });
+    await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
+    await waitFor(() => expect(document.querySelector('[data-part="nav-count"]')).toHaveTextContent('99+'));
+    await user.click(screen.getByRole('button', { name: 'Abrir menu' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Menu' });
+    expect(within(drawer).getByRole('link', { name: 'Comentários: 140 comentários pendentes' })).toBeInTheDocument();
+  });
+
+  it('sem pendentes (ou se a contagem falhar) não há selo', async () => {
+    server.use(http.get(`*${API}/comments/summary`, () => apiError(500, 'INTERNAL_ERROR', 'Fora do ar.')));
+    renderApp({ route: '/dashboard', session: 'CLIENT' });
+    await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
+    expect(document.querySelector('[data-part="nav-count"]')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Abas do sistema' })).getByRole('link', { name: 'Comentários' })).toBeInTheDocument();
   });
 });
 

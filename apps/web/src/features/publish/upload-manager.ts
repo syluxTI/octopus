@@ -54,7 +54,11 @@ export interface UploadHandlers {
 /** Falha ao mandar uma parte direto ao armazenamento (endereço pré-assinado). */
 class DirectUploadError extends Error {
   constructor(readonly status: number) {
-    super(`O armazenamento respondeu ${status} ao receber uma parte do vídeo.`);
+    super(
+      status === 403
+        ? 'O endereço de envio deste vídeo expirou ou foi recusado pelo armazenamento. Envie o vídeo de novo.'
+        : `O armazenamento respondeu ${status} ao receber uma parte do vídeo.`,
+    );
     this.name = 'DirectUploadError';
   }
 }
@@ -123,20 +127,51 @@ function releaseApiSlot(): void {
   else apiSlots.active -= 1;
 }
 
-/** Pedaço da parte `partNumber` (de 1 a partCount): o último pode ser menor. */
-export function slicePart(file: Blob, partSize: number, partNumber: number): Blob {
+/**
+ * Pedaço da parte `partNumber` (de 1 a partCount): o último pode ser menor. `contentType` é o tipo do pedaço: pela
+ * API vai como application/octet-stream (o contrato exige); direto ao armazenamento vai SEM tipo (''), para o
+ * navegador não acrescentar o cabeçalho Content-Type.
+ */
+export function slicePart(
+  file: Blob,
+  partSize: number,
+  partNumber: number,
+  contentType = 'application/octet-stream',
+): Blob {
   const start = (partNumber - 1) * partSize;
-  return file.slice(start, Math.min(file.size, start + partSize), 'application/octet-stream');
+  return file.slice(start, Math.min(file.size, start + partSize), contentType);
 }
 
-async function putPart(session: UploadSession, partNumber: number, chunk: Blob, signal: AbortSignal): Promise<void> {
+/**
+ * PUT de uma parte direto no endereço pré-assinado do armazenamento (S3), como o contrato de mídia pede:
+ *  - só o pedaço no corpo, sem cabeçalho extra: nada de CSRF, área de trabalho ou Content-Type (o pedaço vai sem
+ *    tipo; um cabeçalho fora da assinatura ou fora do CORS do bucket faria o armazenamento recusar);
+ *  - sem credenciais (`credentials: 'omit'`): o cookie de sessão nunca vai para outra origem;
+ *  - sem endereço de origem na requisição (`referrerPolicy: 'no-referrer'`);
+ *  - o resultado é só o código da resposta: o ETag não é lido (o bucket nem precisa expô-lo no CORS), porque quem
+ *    confere as partes é a API, na conclusão.
+ */
+async function putPartDirect(uploadUrl: string, chunk: Blob, signal: AbortSignal): Promise<void> {
+  const response = await fetch(uploadUrl, {
+    method: 'PUT',
+    body: chunk,
+    signal,
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+  });
+  if (!response.ok) throw new DirectUploadError(response.status);
+}
+
+async function putPart(file: Blob, session: UploadSession, partNumber: number, signal: AbortSignal): Promise<number> {
   const target = session.parts.find((part) => part.partNumber === partNumber);
   if (target?.uploadUrl) {
-    // Armazenamento S3: PUT do pedaço, sem cabeçalhos extras nem cookie.
-    const response = await fetch(target.uploadUrl, { method: 'PUT', body: chunk, signal });
-    if (!response.ok) throw new DirectUploadError(response.status);
-    return;
+    const chunk = slicePart(file, session.partSize, partNumber, '');
+    await putPartDirect(target.uploadUrl, chunk, signal);
+    return chunk.size;
   }
+  const chunk = slicePart(file, session.partSize, partNumber);
   // Pela API: corpo binário (application/octet-stream, o tipo do próprio pedaço). `apiUpload` cuida de sessão,
   // CSRF, área de trabalho e erros. Cada tentativa ocupa uma das vagas comuns a todos os vídeos.
   await acquireApiSlot(signal);
@@ -149,6 +184,7 @@ async function putPart(session: UploadSession, partNumber: number, chunk: Blob, 
   } finally {
     releaseApiSlot();
   }
+  return chunk.size;
 }
 
 async function putPartWithRetry(
@@ -157,12 +193,10 @@ async function putPartWithRetry(
   partNumber: number,
   signal: AbortSignal,
 ): Promise<number> {
-  const chunk = slicePart(file, session.partSize, partNumber);
   for (let attempt = 1; ; attempt += 1) {
     if (signal.aborted) throw abortError();
     try {
-      await putPart(session, partNumber, chunk, signal);
-      return chunk.size;
+      return await putPart(file, session, partNumber, signal);
     } catch (error) {
       if (signal.aborted) throw abortError();
       if (attempt >= uploadSettings.partAttempts || !isTransient(error)) throw error;

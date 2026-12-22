@@ -8,10 +8,12 @@ import {
   DESTINATION_RULES,
   DESTINATIONS,
   isShortDuration,
+  MAX_STAGGER_MINUTES,
   MAX_TARGETS_PER_REQUEST,
   MEDIA_STATUS_LABELS,
   mediaInvalidMetaSchema,
   mediaNotReadyMetaSchema,
+  NETWORK_LABELS,
   SHORTS_MAX_SECONDS,
   targetInvalidMetaSchema,
   textMissingMetaSchema,
@@ -249,6 +251,15 @@ export const TIKTOK_CAPTION_LABEL = 'Legenda sugerida (você cola no app do TikT
 export const TIKTOK_CAPTION_HINT =
   'O TikTok recebe só o vídeo, como rascunho. Copie esta legenda no acompanhamento da publicação e cole no app ao concluir o post.';
 
+// ── Vídeo com o arquivo removido (decisão P6) ────────────────────────────────
+/** O arquivo saiu do armazenamento para liberar espaço; histórico, miniatura e números continuam. */
+export const MEDIA_PURGED_NOTICE = 'O arquivo deste vídeo foi removido para liberar espaço.';
+
+/** O arquivo deste vídeo foi removido (`purgedAt` preenchido)? */
+export function isPurged(media: { purgedAt?: string | null | undefined }): boolean {
+  return media.purgedAt != null;
+}
+
 // ── Vídeo × destino ──────────────────────────────────────────────────────────
 export interface CompatibilityNote {
   videoKey: string;
@@ -296,13 +307,84 @@ export function compatibilityWarnings(videos: readonly DraftVideo[], destination
   return notes;
 }
 
-/** Canais com Vídeo e Shorts marcados ao mesmo tempo (vale a regra D4 do contrato). */
-export function channelsWithBothYoutubeDestinations(targets: readonly TargetRef[]): string[] {
-  const video = new Set(targets.filter((target) => target.destination === 'YOUTUBE_VIDEO').map((target) => target.profileId));
-  return targets.filter((target) => target.destination === 'YOUTUBE_SHORTS' && video.has(target.profileId)).map((target) => target.profileId);
+/**
+ * Canal com Vídeo e Shorts marcados ao mesmo tempo: são dois envios, um para cada destino (decisão P1). Aviso
+ * informativo de quando há vídeo com duração de Short: o YouTube exibe os dois como Shorts no canal.
+ */
+export const YOUTUBE_BOTH_SHORT_NOTICE = `Vídeo e Shorts marcados: serão dois envios neste canal. Como o vídeo tem até ${formatLimit(SHORTS_MAX_SECONDS)}, o YouTube exibe os dois como Shorts.`;
+
+/** Há no lote algum vídeo pronto com duração de Short? */
+export function hasShortDurationVideo(videos: readonly DraftVideo[]): boolean {
+  return videos.some((video) => video.asset?.durationMs != null && isShortDuration(video.asset.durationMs));
 }
 
-export const YOUTUBE_BOTH_RULE = `Com Vídeo e Shorts marcados no mesmo canal, um vídeo de até ${formatLimit(SHORTS_MAX_SECONDS)} é enviado uma vez só, como Short: a entrega de Vídeo desse canal fica como “Não enviado”.`;
+// ── Opções do envio (decisão P2) ─────────────────────────────────────────────
+/** Intervalos oferecidos entre perfis da mesma rede, em minutos (0 = todos ao mesmo tempo), até o teto do contrato. */
+export const STAGGER_CHOICES: readonly number[] = [0, 1, 2, 5, 10, 15, 30, 60, 120].filter(
+  (minutes) => minutes <= MAX_STAGGER_MINUTES,
+);
+
+/** "5 min", "1 h", "1 h 30 min" — rótulo curto de um intervalo. */
+export function staggerLabel(minutes: number): string {
+  if (minutes <= 0) return 'Todos ao mesmo tempo';
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 ? `${formatNumber(hours)} h` : null, rest > 0 ? `${formatNumber(rest)} min` : null].filter(Boolean).join(' ');
+}
+
+/** "5 minutos", "1 hora", "1 hora e 30 minutos". */
+export function formatMinutesSpan(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const parts = [
+    hours > 0 ? (hours === 1 ? '1 hora' : `${formatNumber(hours)} horas`) : null,
+    rest > 0 ? (rest === 1 ? '1 minuto' : `${formatNumber(rest)} minutos`) : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' e ') : '0 minutos';
+}
+
+export interface StaggerForecast {
+  network: Network;
+  /** Entregas marcadas nessa rede (a que tem mais; vídeo e Shorts do mesmo canal contam como duas). */
+  profiles: number;
+  /** Minutos entre o primeiro e o último perfil dessa rede. */
+  lastAfterMinutes: number;
+  /** "O último perfil de Instagram sai cerca de 20 minutos depois do primeiro." */
+  text: string;
+}
+
+/**
+ * Previsão do intervalo entre perfis: o 1º perfil de cada rede sai no horário da publicação, o 2º N minutos
+ * depois, o 3º 2N... Vale a rede com mais perfis marcados (as redes andam em paralelo). null = nada a escalonar
+ * (intervalo zero, ou nenhuma rede com mais de um perfil).
+ */
+export function staggerForecast(targets: readonly TargetRef[], staggerMinutes: number): StaggerForecast | null {
+  if (staggerMinutes <= 0) return null;
+  const byNetwork = new Map<Network, Set<string>>();
+  for (const target of targets) {
+    const network = DESTINATION_NETWORK[target.destination];
+    const profiles = byNetwork.get(network) ?? new Set<string>();
+    // A API escalona por ENTREGA: vídeo e Shorts do mesmo canal ocupam duas posições seguidas do YouTube.
+    profiles.add(`${target.profileId}:${target.destination}`);
+    byNetwork.set(network, profiles);
+  }
+  let best: { network: Network; profiles: number } | null = null;
+  for (const network of NETWORK_ORDER) {
+    const profiles = byNetwork.get(network)?.size ?? 0;
+    if (profiles > (best?.profiles ?? 1)) best = { network, profiles };
+  }
+  if (!best) return null;
+  const lastAfterMinutes = (best.profiles - 1) * staggerMinutes;
+  return {
+    ...best,
+    lastAfterMinutes,
+    text: `O último perfil de ${NETWORK_LABELS[best.network]} sai cerca de ${formatMinutesSpan(lastAfterMinutes)} depois do primeiro.`,
+  };
+}
+
+/** Por que "Texto diferente em cada perfil" não pode ser ligado sem a IA. */
+export const VARY_TEXT_NEEDS_AI = 'Precisa da IA, que não está configurada neste servidor.';
+export const VARY_TEXT_DESCRIPTION = 'A IA reescreve o texto de cada rede para cada perfil, mantendo a mensagem.';
 
 // ── Texto ────────────────────────────────────────────────────────────────────
 export interface DestinationTextState {
@@ -509,6 +591,8 @@ export function buildRequest(draft: PublishDraft, targets: readonly TargetRef[])
     targets: targets.map((target) => ({ profileId: target.profileId, destination: target.destination })),
     mode: draft.mode,
     ...(instant ? { scheduledAt: instant.toISOString() } : {}),
+    varyTextPerProfile: draft.varyTextPerProfile,
+    staggerMinutes: draft.staggerMinutes,
   };
 }
 
@@ -549,6 +633,8 @@ export interface ServerProblem {
   field?: 'title' | 'body';
   /** Perfis recusados, com o motivo de cada um (a mensagem aparece no próprio perfil). */
   profiles?: { profileId: string; message: string }[];
+  /** A recusa veio da variação por perfil (IA): a tela oferece publicar sem ela. */
+  withoutVariation?: boolean;
 }
 
 /** Motivos de TARGET_INVALID que se resolvem na aba Conexões. */
@@ -648,7 +734,10 @@ export function mapPublishError(error: unknown, context: ErrorContext): ServerPr
       const lines = meta.success
         ? meta.data.media.flatMap((item) => {
             const video = videoOf(item.mediaAssetId);
-            return video ? [`“${video.name}” está como “${MEDIA_STATUS_LABELS[item.status]}”: remova-o do lote ou envie de novo.`] : [];
+            if (!video) return [];
+            // Vídeo pronto que a API recusa: o arquivo foi removido para liberar espaço (decisão P6).
+            if (item.status === 'READY') return [`${MEDIA_PURGED_NOTICE.replace('deste vídeo', `de “${video.name}”`)} Remova-o do lote e envie o vídeo de novo.`];
+            return [`“${video.name}” está como “${MEDIA_STATUS_LABELS[item.status]}”: remova-o do lote ou envie de novo.`];
           })
         : [];
       return [{ step: 'videos', title: 'Um dos vídeos não está pronto', messages: lines.length > 0 ? lines : [message] }];
@@ -665,11 +754,32 @@ export function mapPublishError(error: unknown, context: ErrorContext): ServerPr
         : [];
       return [{ step: 'profiles', title: 'Um destino não aceita um dos vídeos', messages: lines.length > 0 ? lines : [message] }];
     }
+    case 'MEDIA_PURGED':
+      return [{ step: 'videos', title: 'O arquivo de um vídeo foi removido', messages: [message, 'Remova-o do lote e envie o vídeo de novo.'] }];
     case 'MEDIA_NOT_VERTICAL':
     case 'MEDIA_TOO_LARGE':
       return [{ step: 'videos', title: 'Um dos vídeos não pode ser publicado', messages: [message] }];
     case 'SCHEDULE_IN_PAST':
       return [{ step: 'when', title: 'Horário no passado', messages: [message] }];
+    case 'PROVIDER_NOT_CONFIGURED':
+    case 'AI_UNAVAILABLE': {
+      // Só a variação por perfil usa a IA ao criar: sem ela, a publicação sai com o texto de cada rede.
+      if (!context.request.varyTextPerProfile) break;
+      const missingKey = error.code === 'PROVIDER_NOT_CONFIGURED';
+      return [
+        {
+          step: 'when',
+          title: missingKey ? 'A IA não está configurada' : 'A IA não respondeu',
+          messages: [
+            missingKey
+              ? 'O texto diferente em cada perfil precisa da IA, e este servidor está sem a chave dela. Nada foi publicado.'
+              : 'A IA não conseguiu escrever o texto de cada perfil agora. Nada foi publicado: tente de novo em instantes.',
+            'Você também pode publicar sem a variação: todos os perfis de uma rede saem com o mesmo texto.',
+          ],
+          withoutVariation: true,
+        },
+      ];
+    }
     case 'VALIDATION_ERROR': {
       if (error.details.length === 0) break;
       const byStep = new Map<StepId | 'general', ServerProblem>();

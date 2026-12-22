@@ -17,6 +17,7 @@ import {
   type PublishInput,
   type PublishOutcome,
 } from '../provider.types.js';
+import type { DraftInspection, DraftPostCandidate, DraftTracker } from './draft-tracking.js';
 import {
   type AdapterState,
   assertTextAccepted,
@@ -68,13 +69,20 @@ import { scopeMissingError, TIKTOK_RECONNECT_FOR_DRAFTS_MESSAGE } from './publis
  * mudança para rascunho). Sai como AUTH `scope_missing` ("Reconecte a conta do TikTok…"), que leva a conexão a
  * pedir reconexão. Limite de rascunhos pendentes (`spam_risk_too_many_pending_share`): RATE_LIMIT de 24 h.
  *
- * ACOMPANHAMENTO (`checkDraft`): a mesma consulta de status, chamada pela coleta de métricas depois de
- * DRAFT_SENT. IDENTIFICADOR DO POST: `publicaly_available_post_id` só existe para post PÚBLICO e depois da
- * moderação; é lido do TEXTO da resposta (inteiro de 64 bits; `JSON.parse` o arredondaria). NÃO VERIFICADO (§8.9)
- * se ele vem preenchido no fluxo de rascunho; a doc avisa que um rascunho pode virar mais de um post — vale o
- * primeiro id da lista.
+ * ACOMPANHAMENTO (`checkDraft`/`inspectDraft`): a mesma consulta de status, chamada pela coleta de métricas
+ * depois de DRAFT_SENT. IDENTIFICADOR DO POST: `publicaly_available_post_id` só existe para post PÚBLICO e depois
+ * da moderação; é lido do TEXTO da resposta (inteiro de 64 bits; `JSON.parse` o arredondaria). NÃO VERIFICADO
+ * (§8.9) se ele vem preenchido no fluxo de rascunho; a doc avisa que um rascunho pode virar mais de um post — vale
+ * o primeiro id da lista.
  *
- * LINK: `share_url` do objeto de vídeo, por POST /v2/video/query/ (escopo `video.list`), em melhor esforço.
+ * IDENTIFICAÇÃO DO POST (§8.11; ver draft-tracking.ts) — três caminhos, nesta ordem:
+ *   a) `inspectDraft`: a consulta de status. `PUBLISH_COMPLETE` sem id sai como `draft` com `completed: true`;
+ *   b) webhook `post.publish.publicly_available` (modules/webhooks), que traz o `post_id`;
+ *   c) `listRecentPosts`: POST /v2/video/list/ (escopo `video.list`, já pedido no login) — só vídeos PÚBLICOS,
+ *      dos mais novos para os mais antigos; o casamento com a entrega é decidido por quem chama.
+ *
+ * LINK: `share_url` do objeto de vídeo, por POST /v2/video/query/ (escopo `video.list`), em melhor esforço
+ * (`fetchPostLink`).
  *
  * `PULL_FROM_URL` não é usado: exige domínio verificado no portal do TikTok; `FILE_UPLOAD` funciona com qualquer
  * armazenamento.
@@ -139,7 +147,10 @@ interface PostStatus {
   postId: string | null;
 }
 
-export class TikTokPublishAdapter implements PublishAdapter {
+/** Vídeos pedidos à lista da conta (o teto da rota é 20). */
+const RECENT_POSTS_MAX = 20;
+
+export class TikTokPublishAdapter implements PublishAdapter, DraftTracker {
   readonly network = NETWORK;
   readonly destinations = ['TIKTOK_VIDEO'] as const;
 
@@ -171,6 +182,16 @@ export class TikTokPublishAdapter implements PublishAdapter {
     externalId: string;
     signal?: AbortSignal;
   }): Promise<DraftCheck> {
+    const inspection = await this.inspectDraft(input);
+    return inspection.status === 'draft' ? { status: 'draft' } : inspection;
+  }
+
+  /** Caminho (a): a consulta de status, dizendo também se o post foi concluído sem id público. */
+  async inspectDraft(input: {
+    credentials: ProfileCredentials;
+    externalId: string;
+    signal?: AbortSignal;
+  }): Promise<DraftInspection> {
     const status = await this.fetchStatus(input.credentials, input.externalId, input.signal);
     if (status.status === 'FAILED') {
       const reason = status.failReason ?? 'failed';
@@ -183,7 +204,52 @@ export class TikTokPublishAdapter implements PublishAdapter {
         permalink: await this.fetchShareUrl(input.credentials, status.postId, input.signal),
       };
     }
-    return { status: 'draft' };
+    return { status: 'draft', completed: status.status === 'PUBLISH_COMPLETE' };
+  }
+
+  /**
+   * Caminho (c): vídeos públicos mais recentes da conta (POST /v2/video/list/, escopo `video.list`). Os ids são
+   * lidos como texto. Erros seguem a classificação de sempre (sem o escopo: PERMISSION).
+   */
+  async listRecentPosts(input: {
+    credentials: ProfileCredentials;
+    draftExternalId: string;
+    signal?: AbortSignal;
+  }): Promise<DraftPostCandidate[]> {
+    const response = await this.http.request({
+      network: NETWORK,
+      method: 'POST',
+      url: `${this.api}/video/list/`,
+      query: { fields: 'id,create_time,share_url,duration' },
+      headers: JSON_HEADERS,
+      bearerToken: input.credentials.accessToken,
+      json: { max_count: RECENT_POSTS_MAX },
+      signal: input.signal,
+    });
+    const data = readRecord(ensureTikTokOk(response, this.now()), 'data');
+    const posts: DraftPostCandidate[] = [];
+    for (const video of readArray(data, 'videos')) {
+      const id = readString(video, 'id');
+      const createTime = readNumber(video, 'create_time');
+      if (!id || !/^\d+$/.test(id) || createTime === null || createTime <= 0) continue;
+      posts.push({
+        id,
+        // `create_time`: UTC em SEGUNDOS (objeto de vídeo).
+        createdAt: new Date(createTime * 1000),
+        permalink: httpsLink(readString(video, 'share_url')),
+        durationSeconds: readNumber(video, 'duration'),
+      });
+    }
+    return posts;
+  }
+
+  /** Link do post (caminho b: o webhook traz só o id). Melhor esforço; nunca lança. */
+  fetchPostLink(input: {
+    credentials: ProfileCredentials;
+    postId: string;
+    signal?: AbortSignal;
+  }): Promise<string | null> {
+    return this.fetchShareUrl(input.credentials, input.postId, input.signal);
   }
 
   // ── Passo 1: início do envio para a caixa de entrada ──────────────────────
@@ -431,7 +497,7 @@ export class TikTokPublishAdapter implements PublishAdapter {
       });
       if (isTikTokError(response)) return null;
       const [video] = readArray(readRecord(response.body, 'data'), 'videos');
-      return parseUrl(readString(video, 'share_url'))?.toString() ?? null;
+      return httpsLink(readString(video, 'share_url'));
     } catch {
       return null;
     }
@@ -446,6 +512,12 @@ export class TikTokPublishAdapter implements PublishAdapter {
     }
     return planTikTokChunks(input.media.sizeBytes, this.chunkBytes);
   }
+}
+
+/** Link público vindo da rede: só `https` (qualquer outro esquema é descartado). */
+function httpsLink(value: string | null): string | null {
+  const url = parseUrl(value);
+  return url && url.protocol === 'https:' ? url.toString() : null;
 }
 
 /**

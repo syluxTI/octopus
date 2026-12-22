@@ -84,6 +84,12 @@ export const mediaAssetSchema = z.object({
   publicationCount: z.number().int(),
   /** Vazio enquanto o vídeo não está READY. */
   compatibility: z.array(destinationCompatibilitySchema),
+  /**
+   * Quando o ARQUIVO foi removido para liberar espaço (decisão P6); null = o arquivo existe. Vídeo removido continua
+   * no histórico, com miniatura e métricas, mas não pode ser reproduzido nem reutilizado: GET /media/:id/content
+   * responde 410 MEDIA_PURGED e criar publicação com ele responde 409 MEDIA_NOT_READY. A API sempre preenche.
+   */
+  purgedAt: isoDateTimeSchema.nullable().optional(),
   createdAt: isoDateTimeSchema,
 });
 export type MediaAsset = z.infer<typeof mediaAssetSchema>;

@@ -309,6 +309,7 @@ export function PublicationTargets({
                     busy={busy}
                     onRetry={retryOne}
                     tiktokCaption={tiktokCaption}
+                    staggerMinutes={publication.staggerMinutes ?? 0}
                   />
                 ))
               }

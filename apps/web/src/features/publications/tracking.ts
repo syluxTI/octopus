@@ -218,8 +218,16 @@ const CONNECTIONS_LINK: Partial<Record<ErrorKind, string>> = {
 /**
  * Pílula e complemento de uma entrega (RF-14). `mode` é o da publicação: em "publicar agora" (e depois de um
  * reenvio) a entrega nasce SCHEDULED já vencida, e para quem olha ela está na fila, não agendada.
+ * `staggerMinutes` é o intervalo entre perfis da publicação (decisão P2): com ele, a entrega de "publicar agora"
+ * que ainda não saiu tem hora própria (`dueAt`), e a tela mostra a previsão. Nas agendadas, `dueAt` já é a hora
+ * de cada perfil.
  */
-export function describeTarget(target: PublicationTarget, mode: PublicationMode, today: string): TargetView {
+export function describeTarget(
+  target: PublicationTarget,
+  mode: PublicationMode,
+  today: string,
+  staggerMinutes = 0,
+): TargetView {
   const base: TargetView = {
     group: groupOf(target),
     tone: TARGET_STATUS_TONE[target.status],
@@ -243,8 +251,14 @@ export function describeTarget(target: PublicationTarget, mode: PublicationMode,
           note: previous ? `Tentativa anterior: ${previous}` : null,
         };
       }
-      if (mode === 'NOW')
-        return { ...base, tone: TARGET_STATUS_TONE.QUEUED, label: TARGET_STATUS_LABELS.QUEUED };
+      if (mode === 'NOW') {
+        return {
+          ...base,
+          tone: TARGET_STATUS_TONE.QUEUED,
+          label: TARGET_STATUS_LABELS.QUEUED,
+          detail: staggerMinutes > 0 ? `previsto ${atTimeText(target.dueAt, today)}` : null,
+        };
+      }
       return { ...base, detail: dayTimeText(target.dueAt, today) };
     }
     case 'WAITING_LIMIT':
@@ -304,6 +318,52 @@ export function publicationWhenText(
   }
   return `Enviada ${dayTimeText(publication.createdAt, today)}`;
 }
+
+// ── Opções do envio (decisão P2) ─────────────────────────────────────────────
+/** "5 minutos", "1 hora", "1 hora e 30 minutos". */
+function minutesText(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [
+    hours > 0 ? pluralize(hours, 'hora', 'horas') : null,
+    rest > 0 ? pluralize(rest, 'minuto', 'minutos') : null,
+  ]
+    .filter(Boolean)
+    .join(' e ');
+}
+
+/**
+ * As opções ligadas em uma publicação, em frases curtas: texto diferente em cada perfil e intervalo entre perfis
+ * da mesma rede. Lista vazia = nenhuma (o padrão).
+ */
+export function publicationOptionNotes(
+  publication: Pick<Publication, 'varyTextPerProfile' | 'staggerMinutes'>,
+): string[] {
+  const stagger = publication.staggerMinutes ?? 0;
+  return [
+    ...(publication.varyTextPerProfile ? ['Texto diferente em cada perfil'] : []),
+    ...(stagger > 0 ? [`Intervalo de ${minutesText(stagger)} entre perfis da mesma rede`] : []),
+  ];
+}
+
+/** Texto próprio de uma entrega (variação por perfil), pronto para copiar: título e corpo, quando há título. */
+export function ownTextOf(target: Pick<PublicationTarget, 'text'>): string | null {
+  const text = target.text;
+  if (!text) return null;
+  const title = text.title?.trim() ?? '';
+  const body = text.body.trim();
+  return [title, body].filter((part) => part !== '').join('\n\n') || null;
+}
+
+/** O arquivo do vídeo foi removido para liberar espaço (decisão P6); histórico, miniatura e números continuam. */
+export function isMediaPurged(media: { purgedAt?: string | null | undefined }): boolean {
+  return media.purgedAt != null;
+}
+
+export const MEDIA_PURGED_MESSAGE =
+  'O arquivo deste vídeo foi removido para liberar espaço; o histórico e os números continuam.';
+export const MEDIA_PURGED_REUSE_REASON =
+  'Não dá para reutilizar: o arquivo deste vídeo foi removido para liberar espaço.';
 
 // ── Agrupamento por bloco ────────────────────────────────────────────────────
 export interface TargetGroup {

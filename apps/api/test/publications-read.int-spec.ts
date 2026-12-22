@@ -378,7 +378,7 @@ describe('leitura de publicações (Biblioteca e acompanhamento)', () => {
     expect(published.publishedAt).not.toBeNull();
     expect(target(youtube.profile.id, 'YOUTUBE_VIDEO')).toMatchObject({
       status: 'SKIPPED',
-      skippedReason: 'Atendido pelo Short.',
+      skippedReason: 'Não enviado de propósito.',
       options: { privacyStatus: 'public' },
     });
     // A entrega traz o código curto do erro e quando chegou ao fim (a tela distingue os casos por eles).

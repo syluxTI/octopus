@@ -8,7 +8,7 @@ import {
   DESTINATION_LABELS,
   DESTINATION_NETWORK,
   type DestinationTextInput,
-  isShortDuration,
+  type Network,
   PROFILE_KIND_DESTINATIONS,
   resolveTargetOptions,
   type TargetInput,
@@ -19,6 +19,7 @@ import type { AuthContext } from '../../common/auth/auth.types.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { TextVariationService, type VariationRequest } from '../texts/text-variation.service.js';
 import {
   assertFutureSchedule,
   assertTextWithinLimits,
@@ -34,10 +35,12 @@ import { PublicationStateService } from './publication-state.service.js';
 import { orderDestinations } from './publication-view.js';
 import { PublicationsQueryService } from './publications-query.service.js';
 
-/** D4: o canal recebe um único envio quando YouTube e Shorts estão marcados e o vídeo é curto. */
-export const SKIPPED_BY_SHORT_REASON =
-  'Atendido pelo Short: o YouTube publica vídeos verticais de até 3 minutos como Shorts, ' +
-  'então este canal recebe um único envio.';
+const MINUTE_MS = 60_000;
+
+/** Hora prevista de uma entrega: a base da publicação mais o escalonamento do perfil dentro da rede (decisão P2). */
+export function staggeredDueAt(base: Date, staggerIndex: number, staggerMinutes: number): Date {
+  return new Date(base.getTime() + staggerIndex * staggerMinutes * MINUTE_MS);
+}
 
 const mediaSelect = {
   id: true,
@@ -46,6 +49,7 @@ const mediaSelect = {
   rejectionReason: true,
   durationMs: true,
   sizeBytes: true,
+  purgedAt: true,
 } as const satisfies Prisma.MediaAssetSelect;
 type MediaRow = Prisma.MediaAssetGetPayload<{ select: typeof mediaSelect }>;
 type ReadyMedia = MediaRow & { durationMs: number };
@@ -77,7 +81,10 @@ interface PlannedTarget {
   destination: Destination;
   /** Só as opções próprias do alvo (as do destino ficam no texto). */
   options: Record<string, unknown>;
-  skippedReason: string | null;
+  /** Posição dentro da rede, na ordem em que os alvos vieram (0 = sai no horário da publicação). */
+  staggerIndex: number;
+  /** Texto próprio do perfil (variação por perfil); null = vale o texto do destino. */
+  text: { title: string | null; body: string } | null;
 }
 
 interface PlannedPublication {
@@ -90,7 +97,11 @@ interface PlannedPublication {
 /**
  * RF-12/RF-13: um clique cria uma publicação por vídeo, com uma entrega por alvo, em UMA transação. As regras estão
  * no cabeçalho de packages/shared/src/contracts/publications.ts. Nada é enviado daqui: as entregas nascem
- * SCHEDULED (ou SKIPPED) e o agendador do worker as coloca na fila quando `dueAt` vence.
+ * SCHEDULED e o agendador do worker as coloca na fila quando `dueAt` vence.
+ *
+ * Decisões de 22/12/2026: YouTube e Shorts no mesmo canal são DOIS envios (P1, no lugar da D4); `staggerMinutes`
+ * escalona os perfis da mesma rede (`staggerIndex` × intervalo somado ao `dueAt`); `varyTextPerProfile` pede à IA
+ * uma redação por perfil ANTES da transação (IA sem chave ou fora do ar: nada é criado).
  */
 @Injectable()
 export class PublicationCreateService {
@@ -99,12 +110,13 @@ export class PublicationCreateService {
     private readonly audit: AuditService,
     private readonly state: PublicationStateService,
     private readonly reader: PublicationsQueryService,
+    private readonly variation: TextVariationService,
   ) {}
 
   async create(body: unknown, auth: AuthContext, request: Request): Promise<CreatePublicationsResponse> {
     const input = parseCreateBody(body);
     const workspaceId = auth.workspace.id;
-    const now = new Date();
+    let now = new Date();
     const scheduledAt = input.mode === 'SCHEDULED' && input.scheduledAt ? new Date(input.scheduledAt) : null;
     if (scheduledAt) assertFutureSchedule(scheduledAt, now);
     const destinations = orderDestinations(input.targets.map((target) => target.destination));
@@ -114,10 +126,15 @@ export class PublicationCreateService {
     await this.loadProfiles(input.targets, workspaceId);
     assertTexts(input, destinations);
     assertMediaCompatible(input, media, destinations);
-    const plans = plan(input, media, destinations);
+    const plans = plan(input, destinations);
+    if (input.varyTextPerProfile) {
+      await this.applyVariations(plans);
+      // A IA pode levar algum tempo: "agora" (e o escalonamento a partir dele) conta do momento em que se grava.
+      now = new Date();
+    }
 
     const batchId = randomUUID();
-    const dueAt = scheduledAt ?? now;
+    const base = scheduledAt ?? now;
     const mediaIds = [...media.keys()];
     const ids = await this.prisma.$transaction(
       async (tx) => {
@@ -140,6 +157,8 @@ export class PublicationCreateService {
               baseText: item.baseText,
               mode: input.mode,
               scheduledAt,
+              varyTextPerProfile: input.varyTextPerProfile,
+              staggerMinutes: input.staggerMinutes,
               // Dentro da transação o relógio do banco não anda: 1 ms por vídeo mantém a ordem do lote nas listas.
               createdAt: new Date(now.getTime() + index),
             },
@@ -163,10 +182,11 @@ export class PublicationCreateService {
               profileId: target.profileId,
               destination: target.destination,
               network: DESTINATION_NETWORK[target.destination],
-              status: target.skippedReason === null ? ('SCHEDULED' as const) : ('SKIPPED' as const),
-              dueAt,
-              skippedReason: target.skippedReason,
-              finishedAt: target.skippedReason === null ? null : now,
+              status: 'SCHEDULED' as const,
+              dueAt: staggeredDueAt(base, target.staggerIndex, input.staggerMinutes),
+              staggerIndex: target.staggerIndex,
+              textTitle: target.text?.title ?? null,
+              textBody: target.text?.body ?? null,
               options: target.options as Prisma.InputJsonObject,
             })),
           });
@@ -183,7 +203,10 @@ export class PublicationCreateService {
                 mediaAssetId: item.mediaAssetId,
                 destinations,
                 targets: item.targets.length,
-                skipped: item.targets.filter((target) => target.skippedReason !== null).length,
+                staggerMinutes: input.staggerMinutes,
+                varyTextPerProfile: input.varyTextPerProfile,
+                // Só a quantidade: o texto de cada perfil nunca vai para a auditoria.
+                variedTargets: item.targets.filter((target) => target.text !== null).length,
               },
               request,
             },
@@ -201,7 +224,36 @@ export class PublicationCreateService {
     return { batchId, publications: await this.reader.details(ids, workspaceId) };
   }
 
-  /** Vídeo inexistente ou de outra área: 404. Fora de READY: MEDIA_NOT_READY. */
+  /**
+   * Variação por perfil: para cada vídeo e cada destino com 2 ou mais perfis, a IA escreve uma redação por perfil
+   * além do primeiro (que fica com o texto do destino). Versão que a IA não entregou dentro das regras também fica
+   * com o texto do destino.
+   */
+  private async applyVariations(plans: readonly PlannedPublication[]): Promise<void> {
+    const requests: VariationRequest[] = [];
+    const receivers: PlannedTarget[][] = [];
+    for (const item of plans) {
+      for (const text of item.texts) {
+        const [, ...others] = item.targets.filter((target) => target.destination === text.destination);
+        if (others.length === 0) continue;
+        requests.push({
+          destination: text.destination,
+          text: { title: text.title, body: text.body },
+          baseText: item.baseText,
+          count: others.length,
+        });
+        receivers.push(others);
+      }
+    }
+    const versions = await this.variation.vary(requests);
+    receivers.forEach((targets, index) => {
+      targets.forEach((target, position) => {
+        target.text = versions[index]?.[position] ?? null;
+      });
+    });
+  }
+
+  /** Vídeo inexistente ou de outra área: 404. Fora de READY ou com o arquivo removido: MEDIA_NOT_READY. */
   private async loadMedia(
     input: CreatePublicationsRequest,
     workspaceId: string,
@@ -216,7 +268,7 @@ export class PublicationCreateService {
     const ready = new Map<string, ReadyMedia>();
     const pending: MediaRow[] = [];
     for (const row of rows) {
-      if (row.status === 'READY' && row.durationMs !== null)
+      if (row.status === 'READY' && row.durationMs !== null && row.purgedAt === null)
         ready.set(row.id, { ...row, durationMs: row.durationMs });
       else pending.push(row);
     }
@@ -258,6 +310,9 @@ function mediaNotFound(): AppException {
 
 function mediaNotReadyMessage(media: MediaRow): string {
   const name = `O vídeo ${media.originalName}`;
+  if (media.purgedAt !== null) {
+    return `O arquivo do vídeo ${media.originalName} foi removido para liberar espaço e não pode mais ser publicado. Envie o vídeo de novo.`;
+  }
   if (media.status === 'UPLOADING') return `${name} ainda está sendo enviado.`;
   if (media.status === 'PROCESSING') return `${name} ainda está sendo processado. Aguarde alguns instantes.`;
   if (media.status === 'REJECTED') {
@@ -353,21 +408,13 @@ function assertMediaCompatible(
 }
 
 /**
- * Monta o que será gravado: textos só dos destinos presentes nos alvos; uma entrega por alvo, com as opções
- * próprias; e a regra YouTube + Shorts.
+ * Monta o que será gravado: textos só dos destinos presentes nos alvos e uma entrega por alvo, com as opções
+ * próprias e a posição dentro da rede (`staggerIndex`: 0 para a primeira entrega de cada rede, na ordem do corpo;
+ * YouTube e Shorts do mesmo canal são duas entregas da rede YOUTUBE, em sequência).
  */
-function plan(
-  input: CreatePublicationsRequest,
-  media: ReadonlyMap<string, ReadyMedia>,
-  destinations: readonly Destination[],
-): PlannedPublication[] {
-  const channelsWithShorts = new Set(
-    input.targets
-      .filter((target) => target.destination === 'YOUTUBE_SHORTS')
-      .map((target) => target.profileId),
-  );
+function plan(input: CreatePublicationsRequest, destinations: readonly Destination[]): PlannedPublication[] {
   return input.items.map((item): PlannedPublication => {
-    const asset = media.get(item.mediaAssetId) as ReadyMedia;
+    const positions = new Map<Network, number>();
     const texts = new Map<Destination, DestinationTextInput>(
       item.texts
         .filter((text) => destinations.includes(text.destination))
@@ -390,15 +437,15 @@ function plan(
           })),
         );
       }
-      const coveredByShort =
-        target.destination === 'YOUTUBE_VIDEO' &&
-        channelsWithShorts.has(target.profileId) &&
-        isShortDuration(asset.durationMs);
+      const network = DESTINATION_NETWORK[target.destination];
+      const staggerIndex = positions.get(network) ?? 0;
+      positions.set(network, staggerIndex + 1);
       return {
         profileId: target.profileId,
         destination: target.destination,
         options: ownOptions,
-        skippedReason: coveredByShort ? SKIPPED_BY_SHORT_REASON : null,
+        staggerIndex,
+        text: null,
       };
     });
     return {

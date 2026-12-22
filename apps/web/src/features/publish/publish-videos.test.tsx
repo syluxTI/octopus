@@ -207,4 +207,26 @@ describe('Publicar — passo 1: vídeos', () => {
     expect(screen.queryByRole('dialog', { name: 'Vídeos já enviados' })).not.toBeInTheDocument();
     expect(state.uploads).toHaveLength(0);
   });
+
+  it('vídeo com o arquivo removido para liberar espaço (P6) aparece na lista, mas não pode ser escolhido', async () => {
+    const user = setupUser();
+    await openPublish({
+      library: [
+        mediaFixture({ originalName: 'antigo.mp4', purgedAt: '2026-11-30T03:00:00.000Z' }),
+        mediaFixture({ id: mediaId(2), originalName: 'bastidores.mp4' }),
+      ],
+    });
+
+    await user.click(within(step('Vídeos')).getByRole('button', { name: 'Vídeos já enviados' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Vídeos já enviados' });
+    const list = await within(dialog).findByRole('list', { name: 'Vídeos disponíveis' });
+
+    const purged = within(list).getByRole('button', { name: /antigo\.mp4/ });
+    expect(purged).toBeDisabled();
+    expect(purged).toHaveTextContent('Arquivo removido para liberar espaço: envie o vídeo de novo');
+    expect(within(list).getByRole('button', { name: /bastidores\.mp4/ })).toBeEnabled();
+
+    await user.click(purged);
+    expect(within(dialog).getByRole('button', { name: 'Adicionar ao lote' })).toBeDisabled();
+  });
 });

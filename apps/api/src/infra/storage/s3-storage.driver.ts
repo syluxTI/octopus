@@ -9,10 +9,13 @@ import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
+  type CORSRule,
   DeleteObjectCommand,
+  GetBucketCorsCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListPartsCommand,
+  PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
   UploadPartCommand,
@@ -23,6 +26,8 @@ import type { Env } from '../../config/env.js';
 import {
   assertPartList,
   assertPartNumber,
+  type BrowserUploadAccess,
+  type BrowserUploadCorsRule,
   type ByteRange,
   type ObjectHead,
   type ObjectStream,
@@ -37,6 +42,24 @@ import {
 } from './storage.types.js';
 
 const DEFAULT_CONTENT_TYPE = 'application/octet-stream';
+/** Prazo de cada chamada da pré-verificação de CORS (não pode segurar a subida do processo). */
+const CORS_PROBE_TIMEOUT_MS = 10_000;
+
+/**
+ * Regra de CORS do envio direto: o navegador faz `PUT` de cada parte no endereço assinado (método que sempre
+ * passa por pré-verificação) e, para conferir a parte, pode ler o `ETag` da resposta. `GET`/`HEAD` deixam a
+ * tela ler um vídeo pelo endereço assinado com `fetch`. Liberar a origem não abre o bucket: toda requisição
+ * continua precisando de endereço assinado.
+ */
+export function browserUploadCorsRule(origins: string[]): BrowserUploadCorsRule {
+  return {
+    AllowedOrigins: [...new Set(origins)],
+    AllowedMethods: ['PUT', 'GET', 'HEAD'],
+    AllowedHeaders: ['*'],
+    ExposeHeaders: ['ETag'],
+    MaxAgeSeconds: 3600,
+  };
+}
 
 export type S3Env = Pick<
   Env,
@@ -80,7 +103,7 @@ export interface S3StorageDriverOptions {
 /**
  * Armazenamento em bucket compatível com S3. O navegador envia as partes direto para o bucket pelas URLs
  * pré-assinadas de `getPartUploadUrl` — para isso o bucket precisa de CORS liberando PUT da origem do sistema
- * e expondo o cabeçalho `ETag`.
+ * e expondo o cabeçalho `ETag`: `ensureBrowserUploadAccess` grava essa regra na subida (ou diz qual criar à mão).
  */
 export class S3StorageDriver implements StorageDriver {
   private readonly bucket: string;
@@ -359,6 +382,114 @@ export class S3StorageDriver implements StorageDriver {
       throw error;
     }
   }
+
+  // ── CORS do envio direto ───────────────────────────────────────────────────
+
+  /**
+   * Garante a regra de CORS do envio direto. Lê a configuração do bucket: se alguma regra já atende, não mexe;
+   * senão ACRESCENTA a regra do POLVO (as regras de quem administra o bucket são mantidas; uma regra antiga do
+   * próprio POLVO, de outra origem, é trocada). Provedores que não deixam gravar por aqui (chave sem permissão de
+   * configuração do bucket, MinIO comunitário) caem na pré-verificação: se o navegador já passa, está pronto.
+   */
+  async ensureBrowserUploadAccess(origins: string[]): Promise<BrowserUploadAccess> {
+    const rule = browserUploadCorsRule(origins);
+    try {
+      const existing = await this.readCorsRules();
+      if (rule.AllowedOrigins.every((origin) => existing.some((item) => corsRuleCovers(item, origin)))) {
+        return { status: 'unchanged', rule };
+      }
+      const kept = existing.filter((item) => !isOwnCorsRule(item, rule));
+      await this.client.send(
+        new PutBucketCorsCommand({
+          Bucket: this.bucket,
+          CORSConfiguration: { CORSRules: [...kept, rule] },
+        }),
+      );
+      return { status: 'updated', rule };
+    } catch (error) {
+      const reason = describeError(error);
+      const passes = await Promise.all(rule.AllowedOrigins.map((origin) => this.preflightPasses(origin)));
+      return { status: passes.every(Boolean) ? 'verified' : 'failed', rule, reason };
+    }
+  }
+
+  private async readCorsRules(): Promise<CORSRule[]> {
+    try {
+      const output = await this.client.send(new GetBucketCorsCommand({ Bucket: this.bucket }));
+      return output.CORSRules ?? [];
+    } catch (error) {
+      // Bucket sem configuração de CORS: o S3 responde 404 NoSuchCORSConfiguration.
+      if (errorName(error) === 'NoSuchCORSConfiguration' || httpStatus(error) === 404) return [];
+      throw error;
+    }
+  }
+
+  /**
+   * Faz a pré-verificação que o navegador faria antes do PUT de uma parte (OPTIONS com `Origin` e
+   * `Access-Control-Request-Method: PUT`) e diz se o bucket libera a origem. O OPTIONS não é autenticado nem
+   * grava nada; a chave usada não precisa existir.
+   */
+  private async preflightPasses(origin: string): Promise<boolean> {
+    try {
+      const url = await getSignedUrl(
+        this.client,
+        new UploadPartCommand({
+          Bucket: this.bucket,
+          Key: 'polvo-cors-check/probe.bin',
+          UploadId: 'polvo-cors-check',
+          PartNumber: 1,
+        }),
+        { expiresIn: 60 },
+      );
+      const response = await fetch(url, {
+        method: 'OPTIONS',
+        headers: { Origin: origin, 'Access-Control-Request-Method': 'PUT' },
+        signal: AbortSignal.timeout(CORS_PROBE_TIMEOUT_MS),
+      });
+      await response.arrayBuffer().catch(() => undefined);
+      if (!response.ok) return false;
+      const allowedOrigin = response.headers.get('access-control-allow-origin');
+      if (allowedOrigin !== '*' && allowedOrigin !== origin) return false;
+      const methods = response.headers.get('access-control-allow-methods');
+      // Sem a lista de métodos na resposta o navegador recusaria o PUT.
+      return (
+        methods !== null &&
+        methods.split(',').some((method) => ['PUT', '*'].includes(method.trim().toUpperCase()))
+      );
+    } catch {
+      return false;
+    }
+  }
+}
+
+/** A regra libera o PUT desta origem, com qualquer cabeçalho, e expõe o ETag? */
+function corsRuleCovers(rule: CORSRule, origin: string): boolean {
+  const has = (list: string[] | undefined, value: string): boolean =>
+    (list ?? []).some((item) => item === '*' || item.toLowerCase() === value.toLowerCase());
+  return (
+    has(rule.AllowedOrigins, origin) &&
+    has(rule.AllowedMethods, 'PUT') &&
+    (rule.AllowedHeaders ?? []).includes('*') &&
+    has(rule.ExposeHeaders, 'ETag')
+  );
+}
+
+/** Regra gravada por uma subida anterior do POLVO (igual à atual em tudo, menos nas origens). */
+function isOwnCorsRule(rule: CORSRule, own: BrowserUploadCorsRule): boolean {
+  const same = (a: string[] | undefined, b: string[]): boolean =>
+    (a ?? []).length === b.length && b.every((item) => (a ?? []).includes(item));
+  return (
+    same(rule.AllowedMethods, own.AllowedMethods) &&
+    same(rule.AllowedHeaders, own.AllowedHeaders) &&
+    same(rule.ExposeHeaders, own.ExposeHeaders) &&
+    rule.MaxAgeSeconds === own.MaxAgeSeconds
+  );
+}
+
+function describeError(error: unknown): string {
+  const name = errorName(error);
+  const message = error instanceof Error ? error.message : String(error);
+  return name && name !== 'Error' && name !== message ? `${name}: ${message}` : message;
 }
 
 function normalizeTtl(ttlSeconds: number): number {

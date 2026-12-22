@@ -206,7 +206,7 @@ describe('Acompanhar lote — cabeçalho e cartões (RF-14)', () => {
 
     const skipped = targetRow(T.skipped);
     expect(pill(skipped)).toBe('Não enviado');
-    expect(skipped).toHaveTextContent('Vídeo com duração de Short: enviado só como Shorts neste canal.');
+    expect(skipped).toHaveTextContent('Entrega dispensada antes do envio.');
     expect(skipped).toHaveTextContent('YouTube · Vídeo');
 
     expect(pill(targetRow(T.queued))).toBe('Na fila');
@@ -979,5 +979,114 @@ describe('Acompanhar lote — TikTok como rascunho (D15)', () => {
     );
     expect(row).not.toHaveTextContent('Abra a notificação no app do TikTok');
     expect(within(row).queryByRole('button', { name: /Copiar legenda/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Acompanhar lote — texto próprio por perfil e intervalo entre perfis (P2)', () => {
+  const NETWORK_CAPTION = 'Legenda da rede, igual para todos';
+  const OWN = { first: targetId(51), plain: targetId(52), tiktok: targetId(53), youtube: targetId(54) };
+  const variedPublication = (overrides: Partial<PublicationDetail> = {}): PublicationDetail =>
+    publicationFixture({
+      varyTextPerProfile: true,
+      staggerMinutes: 5,
+      texts: [
+        { destination: 'TIKTOK_VIDEO', title: null, body: NETWORK_CAPTION, options: {}, aiGenerated: true, edited: false },
+      ],
+      targets: [
+        targetFixture({
+          index: 51,
+          status: 'SCHEDULED',
+          dueAt: '2026-12-02T15:05:00.000Z',
+          text: { title: null, body: 'Versão só da Clínica Aurora' },
+        }),
+        targetFixture({ index: 52, status: 'QUEUED', text: null, profile: { name: 'Loja Centro' } }),
+        targetFixture({
+          index: 53,
+          destination: 'TIKTOK_VIDEO',
+          status: 'DRAFT_SENT',
+          finishedAt: '2026-12-02T14:58:00.000Z',
+          text: { title: null, body: 'Legenda própria do TikTok' },
+        }),
+        targetFixture({
+          index: 54,
+          destination: 'YOUTUBE_SHORTS',
+          status: 'PUBLISHED',
+          publishedAt: '2026-12-02T14:58:00.000Z',
+          text: { title: 'Título próprio', body: 'Descrição própria' },
+          profile: { name: 'Canal Aurora' },
+        }),
+      ],
+      ...overrides,
+    });
+
+  it('o cartão indica as duas opções ligadas; sem elas, nada aparece', async () => {
+    await openBatch(batchFixture([variedPublication(), publicationFixture({ id: publicationId(2) })]));
+
+    const [varied, plain] = screen.getAllByRole('region', { name: PROMO });
+    const options = within(varied as HTMLElement).getByRole('list', { name: 'Opções desta publicação' });
+    expect(within(options).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Texto diferente em cada perfil',
+      'Intervalo de 5 minutos entre perfis da mesma rede',
+    ]);
+    expect(within(plain as HTMLElement).queryByRole('list', { name: 'Opções desta publicação' })).not.toBeInTheDocument();
+  });
+
+  it('entrega que ainda não saiu mostra a hora prevista (Brasília); a que tem texto próprio diz isso, mostra e copia', async () => {
+    const user = setupUser();
+    await openBatch(batchFixture([variedPublication()]));
+
+    const first = targetRow(OWN.first);
+    expect(pill(first)).toBe('Na fila');
+    expect(first).toHaveTextContent('previsto às 12:05');
+    expect(first).toHaveTextContent('Texto próprio deste perfil');
+    const toggle = within(first).getByRole('button', { name: 'Ver o texto próprio de Clínica Aurora' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(first).getByText('Versão só da Clínica Aurora')).not.toBeVisible();
+    await user.click(toggle);
+    expect(within(first).getByText('Versão só da Clínica Aurora')).toBeVisible();
+    expect(within(first).getByRole('button', { name: 'Ocultar o texto próprio de Clínica Aurora' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await user.click(within(first).getByRole('button', { name: 'Copiar o texto próprio de Clínica Aurora' }));
+    expect(await navigator.clipboard.readText()).toBe('Versão só da Clínica Aurora');
+    expect(first).toHaveTextContent('Texto copiado.');
+
+    // Perfil sem texto próprio (vale o texto da rede): nada a mais na linha.
+    const plain = targetRow(OWN.plain);
+    expect(plain.querySelector('[data-part="own-text"]')).not.toBeInTheDocument();
+    expect(plain).not.toHaveTextContent('previsto');
+
+    // YouTube: o texto próprio tem título e descrição, e os dois vão na cópia.
+    const youtube = targetRow(OWN.youtube);
+    await user.click(within(youtube).getByRole('button', { name: 'Copiar o texto próprio de Canal Aurora' }));
+    expect(await navigator.clipboard.readText()).toBe('Título próprio\n\nDescrição própria');
+  });
+
+  it('rascunho do TikTok com texto próprio: "Copiar legenda" copia o texto do perfil, não o da rede', async () => {
+    const user = setupUser();
+    await openBatch(batchFixture([variedPublication()]));
+
+    const row = targetRow(OWN.tiktok);
+    expect(row).toHaveTextContent('Texto próprio deste perfil');
+    // Um botão de copiar só.
+    expect(within(row).queryByRole('button', { name: /Copiar o texto próprio/ })).not.toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'Copiar legenda sugerida para Clínica Aurora no TikTok' }));
+    expect(await navigator.clipboard.readText()).toBe('Legenda própria do TikTok');
+  });
+
+  it('sem intervalo, a entrega de "publicar agora" segue só como "Na fila"', async () => {
+    await openBatch(batchFixture([variedPublication({ staggerMinutes: 0 })]));
+    expect(targetRow(OWN.first)).not.toHaveTextContent('previsto');
+  });
+
+  it('vídeo com o arquivo removido (P6): o cartão avisa que o histórico e os números continuam', async () => {
+    const base = publicationFixture();
+    await openBatch(
+      batchFixture([publicationFixture({ media: { ...base.media, purgedAt: '2026-12-01T03:00:00.000Z' } })]),
+    );
+    expect(publicationCard(PROMO).querySelector('[data-part="media-purged"]')).toHaveTextContent(
+      'O arquivo deste vídeo foi removido para liberar espaço; o histórico e os números continuam.',
+    );
   });
 });

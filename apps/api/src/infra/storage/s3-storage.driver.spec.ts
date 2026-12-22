@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import http from 'node:http';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -9,15 +10,17 @@ import {
   CreateBucketCommand,
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
+  GetBucketCorsCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListPartsCommand,
+  PutBucketCorsCommand,
   PutObjectCommand,
   type S3Client,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import { describe, expect, it, vi } from 'vitest';
-import { createS3Client, S3StorageDriver } from './s3-storage.driver.js';
+import { browserUploadCorsRule, createS3Client, S3StorageDriver } from './s3-storage.driver.js';
 import { StorageError, type StorageErrorCode } from './storage.types.js';
 
 type AnyCommand = { constructor: { name: string }; input: Record<string, unknown> };
@@ -409,6 +412,162 @@ describe('S3StorageDriver (cliente substituído por dublê)', () => {
     expect(sent).toHaveLength(0);
   });
 
+  it('endereços assinados nos dois estilos: caminho (/bucket/chave) e virtual (bucket.host/chave)', async () => {
+    const env = {
+      S3_ENDPOINT: 'https://s3.provedor.test',
+      S3_REGION: 'auto',
+      S3_BUCKET: 'videos',
+      S3_ACCESS_KEY_ID: 'AKIATESTE',
+      S3_SECRET_ACCESS_KEY: 'segredo-de-teste',
+    };
+    const byPath = new S3StorageDriver({
+      bucket: 'videos',
+      client: createS3Client({ ...env, S3_FORCE_PATH_STYLE: true }),
+    });
+    const virtual = new S3StorageDriver({
+      bucket: 'videos',
+      client: createS3Client({ ...env, S3_FORCE_PATH_STYLE: false }),
+    });
+    const key = 'media/a/video.mp4';
+    for (const [driver, expected] of [
+      [byPath, 'https://s3.provedor.test/videos/media/a/video.mp4'],
+      [virtual, 'https://videos.s3.provedor.test/media/a/video.mp4'],
+    ] as const) {
+      const part = new URL((await driver.getPartUploadUrl(key, 'envio-1', 2, 3600, 1024)) as string);
+      expect(`${part.origin}${part.pathname}`).toBe(expected);
+      expect(part.searchParams.get('partNumber')).toBe('2');
+      expect(part.searchParams.get('uploadId')).toBe('envio-1');
+      // Validade pedida e tamanho exato assinado, nos dois estilos.
+      expect(part.searchParams.get('X-Amz-Expires')).toBe('3600');
+      expect(part.searchParams.get('X-Amz-SignedHeaders')).toBe('content-length;host');
+      // Nada de checksum na URL: o navegador não teria como enviar o cabeçalho correspondente.
+      expect([...part.searchParams.keys()].filter((name) => /checksum/i.test(name))).toEqual([]);
+      const read = new URL((await driver.getSignedReadUrl(key, 600)) as string);
+      expect(`${read.origin}${read.pathname}`).toBe(expected);
+    }
+  });
+
+  describe('CORS do envio direto (ensureBrowserUploadAccess)', () => {
+    const ORIGIN = 'https://polvo.exemplo.com';
+    const rule = browserUploadCorsRule([ORIGIN]);
+    const noCors = (): never => {
+      throw sdkError('NoSuchCORSConfiguration', 404);
+    };
+
+    it('a regra libera PUT da origem do sistema, qualquer cabeçalho, e expõe o ETag', () => {
+      expect(rule).toEqual({
+        AllowedOrigins: [ORIGIN],
+        AllowedMethods: ['PUT', 'GET', 'HEAD'],
+        AllowedHeaders: ['*'],
+        ExposeHeaders: ['ETag'],
+        MaxAgeSeconds: 3600,
+      });
+      expect(browserUploadCorsRule([ORIGIN, ORIGIN, 'http://localhost:5273']).AllowedOrigins).toEqual([
+        ORIGIN,
+        'http://localhost:5273',
+      ]);
+    });
+
+    it('bucket sem CORS: grava a regra', async () => {
+      const { driver, sent } = fakeS3((command) =>
+        command.constructor.name === 'GetBucketCorsCommand' ? noCors() : {},
+      );
+      expect(await driver.ensureBrowserUploadAccess([ORIGIN])).toEqual({ status: 'updated', rule });
+      expect(sent[0]).toBeInstanceOf(GetBucketCorsCommand);
+      expect(sent[1]).toBeInstanceOf(PutBucketCorsCommand);
+      expect(sent[1]?.input).toEqual({ Bucket: 'videos', CORSConfiguration: { CORSRules: [rule] } });
+    });
+
+    it('regra que já atende (a própria ou uma mais ampla, criada à mão): não mexe no bucket', async () => {
+      for (const existing of [
+        rule,
+        { ...rule, AllowedOrigins: ['*'], AllowedMethods: ['PUT'], ExposeHeaders: ['etag'] },
+      ]) {
+        const { driver, sent } = fakeS3(() => ({ CORSRules: [existing] }));
+        expect(await driver.ensureBrowserUploadAccess([ORIGIN])).toEqual({ status: 'unchanged', rule });
+        expect(sent).toHaveLength(1);
+      }
+    });
+
+    it('regra de terceiros é mantida; a regra antiga do POLVO (outra origem) é trocada', async () => {
+      const foreign = { AllowedOrigins: ['https://outro.site'], AllowedMethods: ['GET'] };
+      const old = browserUploadCorsRule(['https://endereco-antigo.exemplo.com']);
+      // Regras que NÃO atendem: sem ETag exposto, sem PUT, ou só com alguns cabeçalhos liberados.
+      const noEtag = { ...rule, ExposeHeaders: [], MaxAgeSeconds: 60 };
+      const { driver, sent } = fakeS3(() => ({ CORSRules: [foreign, old, noEtag] }));
+      expect((await driver.ensureBrowserUploadAccess([ORIGIN])).status).toBe('updated');
+      expect(sent[1]?.input).toEqual({
+        Bucket: 'videos',
+        CORSConfiguration: { CORSRules: [foreign, noEtag, rule] },
+      });
+    });
+
+    it('provedor recusa gravar: vale a pré-verificação do navegador (OPTIONS com Origin)', async () => {
+      const denied = (): never => {
+        throw sdkError('AccessDenied', 403);
+      };
+      const preflight = (headers: Record<string, string>, status = 204) =>
+        vi.fn((_url: string, _init: RequestInit) => Promise.resolve(new Response(null, { status, headers })));
+      const cases = [
+        // Regra criada à mão no painel (ou CORS global do servidor): o envio já funciona.
+        [
+          { 'access-control-allow-origin': ORIGIN, 'access-control-allow-methods': 'GET, PUT' },
+          204,
+          'verified',
+        ],
+        [{ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'PUT' }, 200, 'verified'],
+        // Sem regra, de outra origem, sem PUT, ou pré-verificação recusada: precisa criar à mão.
+        [{}, 204, 'failed'],
+        [
+          { 'access-control-allow-origin': 'https://outro.site', 'access-control-allow-methods': 'PUT' },
+          204,
+          'failed',
+        ],
+        [{ 'access-control-allow-origin': ORIGIN, 'access-control-allow-methods': 'GET' }, 204, 'failed'],
+        [{ 'access-control-allow-origin': ORIGIN, 'access-control-allow-methods': 'PUT' }, 403, 'failed'],
+      ] as const;
+      for (const [headers, status, expected] of cases) {
+        const fetchMock = preflight(headers, status);
+        vi.stubGlobal('fetch', fetchMock);
+        try {
+          const { driver, sent } = fakeS3(denied);
+          const result = await driver.ensureBrowserUploadAccess([ORIGIN]);
+          expect(result, JSON.stringify(headers)).toEqual({
+            status: expected,
+            rule,
+            reason: 'AccessDenied',
+          });
+          expect(sent).toHaveLength(1); // a leitura já foi recusada: nem tenta gravar
+          const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+          expect(url).toContain('http://s3.teste.local:9000/videos/');
+          expect(init.method).toBe('OPTIONS');
+          expect(init.headers).toEqual({ Origin: ORIGIN, 'Access-Control-Request-Method': 'PUT' });
+        } finally {
+          vi.unstubAllGlobals();
+        }
+      }
+    });
+
+    it('nunca lança: armazenamento fora do ar vira "failed" com o motivo', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.reject(new Error('rede'))),
+      );
+      try {
+        const { driver } = fakeS3(() => {
+          throw new Error('connect ECONNREFUSED');
+        });
+        expect(await driver.ensureBrowserUploadAccess([ORIGIN])).toEqual({
+          status: 'failed',
+          rule,
+          reason: 'connect ECONNREFUSED',
+        });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
   it('createS3Client exige as credenciais', () => {
     expect(() =>
       createS3Client({
@@ -530,6 +689,123 @@ describe.skipIf(!realEndpoint)('S3StorageDriver (serviço real em S3_TEST_ENDPOI
     );
     expect(await codeOf(driver.listParts(`${folder}/abortado.bin`, aborted.uploadId))).toBe('INVALID_UPLOAD');
   });
+
+  it('CORS do envio direto: prepara o bucket e a pré-verificação do navegador passa para a origem do sistema', async () => {
+    await setup();
+    const origin = 'https://polvo.exemplo.com';
+    const first = await driver.ensureBrowserUploadAccess([origin]);
+    // "updated"/"unchanged": o serviço aceita PutBucketCors. "verified": não aceita (MinIO comunitário), mas o
+    // CORS global dele já libera a origem.
+    expect(first.status, first.reason).not.toBe('failed');
+    const second = await driver.ensureBrowserUploadAccess([origin]);
+    expect(second.status).toBe(first.status === 'updated' ? 'unchanged' : first.status);
+
+    const key = `${folder}/cors.bin`;
+    const body = randomBytes(1024);
+    const { uploadId } = await driver.createMultipartUpload(key, 'video/mp4');
+    try {
+      const url = (await driver.getPartUploadUrl(key, uploadId, 1, 300, body.length)) as string;
+      // O que o navegador faz antes do PUT de outra origem.
+      const preflight = await fetch(url, {
+        method: 'OPTIONS',
+        headers: { Origin: origin, 'Access-Control-Request-Method': 'PUT' },
+      });
+      expect(preflight.ok).toBe(true);
+      expect(['*', origin]).toContain(preflight.headers.get('access-control-allow-origin'));
+      expect(preflight.headers.get('access-control-allow-methods')).toMatch(/PUT/i);
+      // O PUT de verdade, com Origin: a resposta precisa liberar a origem e expor o ETag.
+      const put = await fetch(url, {
+        method: 'PUT',
+        body: new Uint8Array(body),
+        headers: { Origin: origin },
+      });
+      expect(put.status).toBe(200);
+      expect(['*', origin]).toContain(put.headers.get('access-control-allow-origin'));
+      expect(put.headers.get('access-control-expose-headers') ?? '').toMatch(/etag|\*/i);
+      expect(put.headers.get('etag')).toBeTruthy();
+
+      if (first.status !== 'verified') {
+        // Com a regra no bucket, outra origem NÃO é liberada.
+        const foreign = await fetch(url, {
+          method: 'OPTIONS',
+          headers: { Origin: 'https://outro.site', 'Access-Control-Request-Method': 'PUT' },
+        });
+        expect(foreign.headers.get('access-control-allow-origin')).toBeNull();
+      }
+    } finally {
+      await driver.abortMultipartUpload(key, uploadId);
+    }
+  });
+
+  /**
+   * Estilo virtual (bucket no nome do host), o padrão da AWS, do R2 e do B2. Roda com S3_TEST_VIRTUAL_HOST_DOMAIN
+   * (ex.: MinIO com MINIO_DOMAIN=localhost). O nome "<bucket>.<domínio>" não precisa resolver nesta máquina: a
+   * requisição vai ao endereço do serviço com o cabeçalho Host que a assinatura cobre.
+   */
+  it.skipIf(!process.env['S3_TEST_VIRTUAL_HOST_DOMAIN'])(
+    'endereço assinado no estilo virtual é aceito pelo serviço (PUT da parte e leitura)',
+    async () => {
+      await setup();
+      const real = new URL(realEndpoint as string);
+      const domain = process.env['S3_TEST_VIRTUAL_HOST_DOMAIN'] as string;
+      const virtualClient = createS3Client({
+        S3_ENDPOINT: `${real.protocol}//${domain}:${real.port}`,
+        S3_REGION: process.env['S3_TEST_REGION'] ?? 'us-east-1',
+        S3_BUCKET: bucket,
+        S3_ACCESS_KEY_ID: process.env['S3_TEST_ACCESS_KEY_ID'],
+        S3_SECRET_ACCESS_KEY: process.env['S3_TEST_SECRET_ACCESS_KEY'],
+        S3_FORCE_PATH_STYLE: false,
+      });
+      const virtual = new S3StorageDriver({ bucket, client: virtualClient });
+      /** Requisição ao endereço real do serviço, com o Host do endereço assinado. */
+      const send = (
+        signedUrl: string,
+        method: string,
+        body?: Buffer,
+      ): Promise<{ status: number; body: Buffer }> =>
+        new Promise((resolve, reject) => {
+          const target = new URL(signedUrl);
+          const request = http.request(
+            {
+              host: real.hostname,
+              port: real.port,
+              method,
+              path: `${target.pathname}${target.search}`,
+              headers: { Host: target.host, ...(body ? { 'Content-Length': body.length } : {}) },
+            },
+            (response) => {
+              const chunks: Buffer[] = [];
+              response.on('data', (chunk: Buffer) => chunks.push(chunk));
+              response.on('end', () =>
+                resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks) }),
+              );
+            },
+          );
+          request.on('error', reject);
+          request.end(body);
+        });
+
+      const key = `${folder}/virtual.bin`;
+      const data = randomBytes(2048);
+      const { uploadId } = await driver.createMultipartUpload(key, 'video/mp4');
+      try {
+        const partUrl = (await virtual.getPartUploadUrl(key, uploadId, 1, 300, data.length)) as string;
+        expect(new URL(partUrl).host).toBe(`${bucket}.${domain}:${real.port}`);
+        expect(new URL(partUrl).pathname).toBe(`/${key}`);
+        expect((await send(partUrl, 'PUT', data)).status).toBe(200);
+        const stored = await driver.listParts(key, uploadId);
+        expect(stored).toHaveLength(1);
+        await driver.completeMultipartUpload(key, uploadId, stored);
+        const read = await send((await virtual.getSignedReadUrl(key, 300)) as string, 'GET');
+        expect(read.status).toBe(200);
+        expect(read.body.equals(data)).toBe(true);
+      } finally {
+        await driver.abortMultipartUpload(key, uploadId);
+        await driver.deleteObject(key);
+        virtualClient.destroy();
+      }
+    },
+  );
 
   it('parte maior (ou menor) que o previsto é recusada pelo S3: a URL só aceita o tamanho assinado', async () => {
     await setup();

@@ -1,5 +1,6 @@
 import { type Destination, DESTINATION_NETWORK, DESTINATIONS, type Network } from '@polvo/shared';
 import { describe, expect, it } from 'vitest';
+import { asDraftTracker } from './draft-tracking.js';
 import {
   simulationAccessToken,
   simulationFailureMarker,
@@ -143,6 +144,60 @@ describe('SimulationPublishAdapter', () => {
       expect(
         await adapter.checkDraft!({ credentials: credentialsFor('TIKTOK'), externalId: outcome.externalId }),
       ).toEqual({ status: 'draft' });
+    });
+
+    it('identificação do post: marcadores escolhem o caminho (lista de vídeos ou só o webhook)', async () => {
+      let clock = NOW;
+      const adapter = new SimulationPublishAdapter('TIKTOK', ['TIKTOK_VIDEO'], () => clock);
+      const credentials = credentialsFor('TIKTOK');
+      expect(asDraftTracker(adapter)).not.toBeNull();
+      expect(asDraftTracker(adapterFor('INSTAGRAM_REELS'))).toBeNull();
+      const send = async (marker: string) => {
+        clock = NOW;
+        const session = sessionFor('TIKTOK_VIDEO', { text: { title: null, body: `Teste ${marker}` } });
+        const { outcome } = await publishToEnd(adapter, session);
+        if (outcome.status !== 'draft_sent') throw new Error('esperava draft_sent');
+        return outcome.externalId;
+      };
+      const later = new Date(NOW.getTime() + SIMULATION_DRAFT_TO_POST_SECONDS * 1000);
+
+      // (c) lista de vídeos: a consulta diz "concluído, sem id" e a lista traz o post.
+      const byList = await send(SIMULATION_TEXT_MARKERS.draftByList);
+      expect(byList).toMatch(/^sim-tt-rascunho-lista-/);
+      expect(await adapter.inspectDraft!({ credentials, externalId: byList })).toEqual({
+        status: 'draft',
+        completed: false,
+      });
+      expect(await adapter.listRecentPosts!({ credentials, draftExternalId: byList })).toEqual([]);
+      clock = later;
+      expect(await adapter.inspectDraft!({ credentials, externalId: byList })).toEqual({
+        status: 'draft',
+        completed: true,
+      });
+      expect(await adapter.checkDraft!({ credentials, externalId: byList })).toEqual({ status: 'draft' });
+      const [post] = await adapter.listRecentPosts!({ credentials, draftExternalId: byList });
+      expect(post).toMatchObject({ createdAt: later, durationSeconds: null });
+      expect(post!.id).toMatch(/^sim-tt-[0-9a-f]{12}$/);
+      expect(post!.permalink).toBe(`https://simulacao.polvo.invalid/tiktok/video/${post!.id}`);
+
+      // (b) webhook: nem a consulta nem a lista identificam o post.
+      const byWebhook = await send(SIMULATION_TEXT_MARKERS.draftByWebhook);
+      clock = later;
+      expect(await adapter.inspectDraft!({ credentials, externalId: byWebhook })).toEqual({
+        status: 'draft',
+        completed: true,
+      });
+      expect(await adapter.listRecentPosts!({ credentials, draftExternalId: byWebhook })).toEqual([]);
+      expect(await adapter.fetchPostLink!({ credentials, postId: 'sim-tt-abc' })).toBe(
+        'https://simulacao.polvo.invalid/tiktok/video/sim-tt-abc',
+      );
+
+      // (a) sem marcador: a própria consulta devolve o post.
+      const byStatus = await send('');
+      clock = later;
+      expect(await adapter.inspectDraft!({ credentials, externalId: byStatus })).toMatchObject({
+        status: 'published',
+      });
     });
 
     it('checkDraft: id desconhecido → failed; marcador de falha da conta e token vencido seguem valendo', async () => {

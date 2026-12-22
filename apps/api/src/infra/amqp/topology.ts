@@ -25,6 +25,10 @@ export const QUEUES = {
   MEDIA_PROCESS: 'midia.processar',
   METRICS_COLLECT: 'metricas.coletar',
   TOKENS_REFRESH: 'tokens.renovar',
+  /** Onda 6: lê os comentários de uma entrega publicada. */
+  COMMENTS_COLLECT: 'comentarios.coletar',
+  /** Onda 6: publica na rede a resposta APROVADA de um comentário. */
+  COMMENTS_REPLY: 'comentarios.responder',
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

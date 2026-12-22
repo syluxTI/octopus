@@ -18,6 +18,8 @@ import {
   CANCELADA,
   CENTRO_FACEBOOK,
   DEPOIMENTO,
+  depoimentoPurged,
+  libraryPublications,
   manyPublications,
   OFERTA,
   PROMO,
@@ -165,6 +167,29 @@ describe('Biblioteca — histórico (RF-22)', () => {
     expect(reuse).toHaveAttribute('href', `/publicar?reutilizar=${publicationId(3)}`);
     await user.click(reuse);
     expect(where(app)).toBe(`/publicar?reutilizar=${publicationId(3)}`);
+  });
+});
+
+describe('Biblioteca — vídeo com o arquivo removido (P6)', () => {
+  it('o item continua no histórico com a miniatura; "Reutilizar" fica desabilitado com o motivo', async () => {
+    const purged = depoimentoPurged();
+    mockLibraryApi(libraryPublications().map((item) => (item.id === purged.id ? purged : item)));
+    renderWithProviders(<LibraryPage />, { route: '/biblioteca', session: 'CLIENT' });
+    await waitForList();
+
+    const item = libraryItem(DEPOIMENTO);
+    expect(item.querySelector('[data-part="thumb"] img')).toHaveAttribute('src', purged.media.thumbnailUrl);
+    expect(within(item).queryByRole('link', { name: /Reutilizar/ })).not.toBeInTheDocument();
+    const reuse = within(item).getByRole('button', { name: `Reutilizar ${DEPOIMENTO} em nova publicação` });
+    expect(reuse).toBeDisabled();
+    expect(reuse).toHaveAccessibleDescription(
+      'Não dá para reutilizar: o arquivo deste vídeo foi removido para liberar espaço.',
+    );
+    // O detalhe continua abrindo, e os demais itens seguem reutilizáveis.
+    expect(within(item).getByRole('link', { name: DEPOIMENTO })).toBeInTheDocument();
+    expect(
+      within(libraryItem(PROMO)).getByRole('link', { name: `Reutilizar ${PROMO} em nova publicação` }),
+    ).toBeInTheDocument();
   });
 });
 

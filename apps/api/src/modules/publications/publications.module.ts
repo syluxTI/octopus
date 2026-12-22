@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConnectionsModule } from '../connections/connections.module.js';
+import { TextsModule } from '../texts/texts.module.js';
 import { PublicationActionsService } from './publication-actions.service.js';
 import { PublicationCreateService } from './publication-create.service.js';
 import { PublicationStateModule } from './publication-state.module.js';
@@ -20,7 +21,7 @@ import { PublicationsQueryService } from './publications-query.service.js';
  * `PublishingModule`, de outro dono: a fronteira é o banco.
  */
 @Module({
-  imports: [PublicationStateModule, ConnectionsModule],
+  imports: [PublicationStateModule, ConnectionsModule, TextsModule],
   controllers: [PublicationsController],
   providers: [PublicationsQueryService, PublicationCreateService, PublicationActionsService],
   exports: [PublicationsQueryService],

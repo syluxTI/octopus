@@ -23,9 +23,14 @@ const PUBLIC_ROUTE_ALLOWLIST = new Set([
   'POST /api/v1/auth/login', // é o que cria a sessão
   'GET /api/v1/health', // sonda do orquestrador (não consulta dependências)
   'GET /api/v1/health/ready', // sonda de prontidão
+  // Dados das páginas públicas de Privacidade/Termos/Exclusão (nome do sistema, quem opera, contato): nada sigiloso.
+  'GET /api/v1/public/legal',
   // Retorno do login oficial das redes: quem chega é o navegador vindo da rede. A proteção é o `state` de uso
   // único, guardado por 10 minutos e preso à sessão que iniciou o login (contracts/connections.ts).
   'GET /api/v1/oauth/:network/callback',
+  // Avisos do TikTok (servidor a servidor, sem navegador): a proteção é a assinatura `TikTok-Signature`
+  // (HMAC-SHA256 do corpo bruto com o segredo do aplicativo); sem assinatura válida responde 401 e nada muda.
+  'POST /api/v1/webhooks/tiktok',
 ]);
 
 const UUID = '00000000-0000-7000-8000-000000000000';

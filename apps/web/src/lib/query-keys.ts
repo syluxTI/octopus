@@ -9,6 +9,8 @@ import type { QueryParams } from './api';
  *   blocks · connections · profiles                        (Conexões)
  *   media · publications                                   (Publicar e Biblioteca)
  *   dashboard                                              (Dashboard)
+ *   comments                                               (Comentários e as preferências deles)
+ *   legal                                                  (páginas públicas: Privacidade, Termos, Exclusão)
  *
  * Invalidar `queryKeys.<domínio>.all` derruba tudo do domínio.
  */
@@ -25,6 +27,8 @@ export const QUERY_DOMAINS = {
   media: 'media',
   publications: 'publications',
   dashboard: 'dashboard',
+  comments: 'comments',
+  legal: 'legal',
 } as const;
 export type QueryDomain = (typeof QUERY_DOMAINS)[keyof typeof QUERY_DOMAINS];
 
@@ -36,6 +40,7 @@ export const WORKSPACE_INDEPENDENT_DOMAINS: readonly QueryDomain[] = [
   'users',
   'workspaces',
   'integrations',
+  'legal',
 ];
 
 export const queryKeys = {
@@ -90,4 +95,13 @@ export const queryKeys = {
     timeseries: (params?: QueryParams) => ['dashboard', 'timeseries', params ?? {}] as const,
     topVideos: (params?: QueryParams) => ['dashboard', 'top-videos', params ?? {}] as const,
   },
+  comments: {
+    all: ['comments'] as const,
+    list: (params?: QueryParams) => ['comments', 'list', params ?? {}] as const,
+    /** Contagem por situação: alimenta o selo do menu. */
+    summary: () => ['comments', 'summary'] as const,
+    settings: () => ['comments', 'settings'] as const,
+  },
+  /** GET /public/legal — sem sessão. */
+  legal: () => ['legal'] as const,
 } as const;

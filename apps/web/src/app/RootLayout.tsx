@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { clearSession } from '@/features/auth/session';
 import { UNAUTHORIZED_EVENT } from '@/lib/api';
-import { loginPathWithNext, PATHS } from './paths';
+import { isPublicPath, loginPathWithNext, PATHS } from './paths';
 
 /**
  * Raiz de todas as rotas. Trata o 401 global: qualquer rota autenticada que responda "sem sessão" limpa os
@@ -17,7 +17,8 @@ export function RootLayout() {
   useEffect(() => {
     const onUnauthorized = () => {
       clearSession(client);
-      if (location.pathname === PATHS.login) return;
+      // As páginas públicas (Privacidade, Termos, Exclusão de dados) nunca levam ao login.
+      if (location.pathname === PATHS.login || isPublicPath(location.pathname)) return;
       void navigate(loginPathWithNext(location.pathname, location.search), { replace: true });
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
