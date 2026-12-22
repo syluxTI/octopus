@@ -43,7 +43,7 @@ export default defineRailway((ctx) => {
   const cache = redis('Redis');
 
   // RabbitMQ: não há recurso gerenciado; é um serviço a partir da imagem oficial, com volume para as filas.
-  const filaDados = volume('rabbitmq-data');
+  const filaDados = volume('rabbitmq-volume');
   const fila = service('rabbitmq', {
     source: image('rabbitmq:4-management-alpine'), // [DOC] a mesma imagem do ambiente de desenvolvimento
     volumeMounts: { '/var/lib/rabbitmq': filaDados }, // [DOC]
