@@ -43,7 +43,7 @@ export default defineRailway((ctx) => {
   const cache = redis('Redis');
 
   // RabbitMQ: não há recurso gerenciado; é um serviço a partir da imagem oficial, com volume para as filas.
-  const filaDados = volume('rabbitmq-volume');
+  const filaDados = volume('rabbitmq-volume', { sizeMB: 5000, region: 'sfo' });
   const fila = service('rabbitmq', {
     source: image('rabbitmq:4-management-alpine'), // [DOC] a mesma imagem do ambiente de desenvolvimento
     volumeMounts: { '/var/lib/rabbitmq': filaDados }, // [DOC]
@@ -51,6 +51,8 @@ export default defineRailway((ctx) => {
     env: {
       RABBITMQ_DEFAULT_USER: 'polvo',
       RABBITMQ_DEFAULT_PASS: preserve(), // segredo: defina no painel antes da primeira publicação (só letras e números)
+      // ATENÇÃO: o RabbitMQ só cria o usuário na PRIMEIRA subida com o volume vazio. Se subir antes de a senha
+      // existir, a senha definida depois é ignorada: é preciso recriar o volume (foi o que aconteceu em 22/12/2026).
       // O RabbitMQ guarda os dados por nome do nó; o nome da máquina muda a cada publicação. Fixo, para o
       // volume continuar valendo.
       RABBITMQ_NODENAME: 'rabbit@localhost', // [CONF]
