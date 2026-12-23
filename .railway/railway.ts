@@ -110,7 +110,7 @@ export default defineRailway((ctx) => {
     // As chaves dos aplicativos das redes e da IA NÃO ficam aqui: o Admin as grava pela tela, em
     // Configurações → Integrações (cifradas no banco com TOKEN_ENCRYPTION_KEYS; valem na API e no worker sem
     // nova publicação). Quem preferir variáveis pode criar META_APP_ID/META_APP_SECRET, INSTAGRAM_APP_ID/
-    // INSTAGRAM_APP_SECRET, TIKTOK_CLIENT_KEY/TIKTOK_CLIENT_SECRET, GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET e
+    // INSTAGRAM_APP_SECRET/INSTAGRAM_LOGIN_CONFIG_ID, TIKTOK_CLIENT_KEY/TIKTOK_CLIENT_SECRET, GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET e
     // ANTHROPIC_API_KEY como variáveis compartilhadas e apontá-las aqui (ctx.shared.NOME): elas servem de reserva,
     // e o que for gravado pela tela tem precedência.
   };

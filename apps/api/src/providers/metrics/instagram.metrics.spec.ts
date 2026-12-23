@@ -55,7 +55,7 @@ describe('InstagramMetricsAdapter', () => {
     expect(calls).toHaveLength(1);
     const [call] = calls;
     expect(call?.method).toBe('GET');
-    expect(call?.url.host).toBe('graph.instagram.com');
+    expect(call?.url.host).toBe('graph.facebook.com');
     expect(call?.url.pathname).toBe(`/v27.0/${MEDIA_ID}/insights`);
     expect(call?.url.searchParams.get('metric')).toBe('views,likes,comments,shares,saved');
     expect(call?.url.searchParams.get('access_token')).toBe(TOKEN);
@@ -171,16 +171,13 @@ describe('InstagramMetricsAdapter', () => {
     ).rejects.toThrow('não é da rede');
   });
 
-  it('seguidores: lê `followers_count` do formato oficial (`data`) e do objeto direto', async () => {
-    const listed = setup([{ json: { data: [{ user_id: '1', followers_count: 1234 }] } }]);
+  it('seguidores: lê `followers_count` da conta do Instagram, não de /me', async () => {
+    const listed = setup([{ json: { id: '17841400000000001', followers_count: 1234 } }]);
     await expect(listed.adapter.fetchProfileMetrics({ credentials })).resolves.toEqual({ followers: 1234 });
-    expect(listed.calls[0]?.url.pathname).toBe('/v27.0/me');
-    expect(listed.calls[0]?.url.searchParams.get('fields')).toBe('user_id,followers_count');
+    expect(listed.calls[0]?.url.pathname).toBe('/v27.0/17841400000000001');
+    expect(listed.calls[0]?.url.searchParams.get('fields')).toBe('followers_count');
 
-    const direct = setup([{ json: { user_id: '1', followers_count: 99 } }]);
-    await expect(direct.adapter.fetchProfileMetrics({ credentials })).resolves.toEqual({ followers: 99 });
-
-    const missing = setup([{ json: { user_id: '1' } }]);
+    const missing = setup([{ json: { id: '1' } }]);
     await expect(missing.adapter.fetchProfileMetrics({ credentials })).resolves.toEqual({ followers: null });
   });
 

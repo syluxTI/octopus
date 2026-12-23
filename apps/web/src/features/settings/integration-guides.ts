@@ -33,15 +33,16 @@ export const NETWORK_GUIDES: Record<Network, IntegrationGuide> = {
   INSTAGRAM: {
     portal: 'Meta for Developers (painel de aplicativos da Meta)',
     steps: [
-      'Entre no portal com a conta de desenvolvedor da Meta e abra o aplicativo que tem o produto Instagram.',
-      'Na configuração do login do Instagram (login para empresas) ficam o ID e a chave secreta do app do Instagram.',
-      'Atenção: eles são diferentes do ID e da chave do aplicativo da Meta usados no cartão do Facebook.',
+      'Entre no portal com a conta de desenvolvedor da Meta e abra o aplicativo que tem o caso de uso do Instagram. Pode ser o mesmo do cartão do Facebook.',
+      'Nas configurações básicas ficam o ID do aplicativo e a chave secreta: são eles que vão neste cartão, não os do "app do Instagram".',
+      'No caso de uso do Instagram, abra a configuração da API com login unificado e crie uma configuração de login com as permissões de publicar, ler métricas e responder comentários.',
+      'Copie o ID dessa configuração (Configuration ID) e cole no campo deste cartão.',
     ],
     redirectHint:
-      'Na mesma configuração do login do Instagram, inclua este endereço na lista de endereços de retorno permitidos.',
+      'Na mesma tela do login unificado, inclua este endereço na lista de endereços de retorno permitidos.',
     link: {
-      label: 'Guia oficial da Meta sobre o login do Instagram',
-      href: 'https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login',
+      label: 'Guia oficial da Meta sobre o login unificado do Instagram',
+      href: 'https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started',
     },
   },
   TIKTOK: {

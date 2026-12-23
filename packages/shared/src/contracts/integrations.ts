@@ -28,6 +28,10 @@ import { idSchema, isoDateTimeSchema } from '../fields.js';
  * `clientId` muda; senão pode ser omitido, e o segredo gravado é mantido. Faltando, 422 VALIDATION_ERROR com
  * `details` no campo `clientSecret`.
  *
+ * `configId` é o ID da configuração de login da Meta, usado só no Instagram (`usesLoginConfig`): público, volta inteiro.
+ * Obrigatório nas mesmas condições do segredo (primeira gravação ou troca do `clientId`); omitido, o gravado é mantido.
+ * Nas outras redes, 422.
+ *
  * PUT da IA: os dois campos são independentes. `apiKey` omitida mantém a chave gravada; `model` omitido mantém o
  * modelo gravado, e `model: null` volta ao modelo do ambiente ou ao padrão do sistema.
  *
@@ -57,7 +61,10 @@ export const INTEGRATION_SOURCE_LABELS: Record<IntegrationSource, string> = {
 };
 
 /** Como cada rede chama o identificador e o segredo do aplicativo (rótulos dos campos na tela). */
-export const NETWORK_APP_FIELD_LABELS: Record<Network, { app: string; clientId: string; clientSecret: string }> = {
+export const NETWORK_APP_FIELD_LABELS: Record<
+  Network,
+  { app: string; clientId: string; clientSecret: string; configId?: string }
+> = {
   FACEBOOK: {
     app: 'Aplicativo da Meta (login do Facebook)',
     clientId: 'ID do aplicativo (App ID)',
@@ -65,8 +72,9 @@ export const NETWORK_APP_FIELD_LABELS: Record<Network, { app: string; clientId: 
   },
   INSTAGRAM: {
     app: 'Aplicativo da Meta (login do Instagram)',
-    clientId: 'ID do app do Instagram (Instagram App ID)',
-    clientSecret: 'Chave secreta do app do Instagram (Instagram App Secret)',
+    clientId: 'ID do aplicativo (App ID)',
+    clientSecret: 'Chave secreta do aplicativo (App Secret)',
+    configId: 'ID da configuração de login (Configuration ID)',
   },
   TIKTOK: {
     app: 'Aplicativo do TikTok for Developers',
@@ -79,6 +87,11 @@ export const NETWORK_APP_FIELD_LABELS: Record<Network, { app: string; clientId: 
     clientSecret: 'Chave secreta do cliente (Client Secret)',
   },
 };
+
+/** A rede entra por uma configuração de login criada no painel dela (Instagram, login unificado da Meta). */
+export function usesLoginConfig(network: Network): boolean {
+  return NETWORK_APP_FIELD_LABELS[network].configId !== undefined;
+}
 
 export const INTEGRATION_CLIENT_ID_MAX = 200;
 export const INTEGRATION_SECRET_MAX = 500;
@@ -102,10 +115,12 @@ export const networkIntegrationSchema = z.object({
   clientId: z.string().nullable(),
   /** Há segredo para o aplicativo em uso. O segredo nunca é devolvido. */
   secretSet: z.boolean(),
+  /** Configuração de login em uso (só Instagram; nas demais, null). */
+  configId: z.string().nullable(),
   source: integrationSourceSchema,
   /** O ambiente do servidor também define este aplicativo (volta a valer se o painel for apagado). */
   envFallback: z.boolean(),
-  /** Identificador e segredo presentes: a rede pode ser conectada (com a simulação desligada). */
+  /** Identificador e segredo (e configuração de login, no Instagram) presentes: a rede pode ser conectada (com a simulação desligada). */
   configured: z.boolean(),
   /** Endereço de retorno do login oficial, a cadastrar no aplicativo da rede. */
   redirectUri: z.string(),
@@ -120,6 +135,7 @@ export type NetworkIntegration = z.infer<typeof networkIntegrationSchema>;
 export const saveNetworkIntegrationRequestSchema = z.object({
   clientId: pastedKey('Informe o identificador do aplicativo', INTEGRATION_CLIENT_ID_MAX),
   clientSecret: pastedKey('Informe a chave secreta do aplicativo', INTEGRATION_SECRET_MAX).optional(),
+  configId: pastedKey('Informe o ID da configuração de login', INTEGRATION_CLIENT_ID_MAX).optional(),
 });
 export type SaveNetworkIntegrationRequest = z.infer<typeof saveNetworkIntegrationRequestSchema>;
 

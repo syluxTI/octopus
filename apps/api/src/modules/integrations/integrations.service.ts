@@ -10,6 +10,7 @@ import {
   type NetworkIntegration,
   type SaveAiIntegrationRequest,
   type SaveNetworkIntegrationRequest,
+  usesLoginConfig,
 } from '@octopus/shared';
 import type { Request } from 'express';
 import { AppException } from '../../common/app-exception.js';
@@ -29,6 +30,7 @@ import {
   type IntegrationSnapshot,
   type NetworkAppSettings,
   type PanelStamp,
+  readPanelConfigId,
   readPanelModel,
 } from './integration-settings.js';
 
@@ -43,6 +45,9 @@ const AI_TEST_RATE_LIMITED_MESSAGE = 'Muitos testes em pouco tempo. Aguarde um i
 const SECRET_REQUIRED_MESSAGE = 'Informe a chave secreta do aplicativo.';
 const SECRET_REQUIRED_NEW_APP_MESSAGE =
   'O identificador do aplicativo mudou: informe também a chave secreta do novo aplicativo.';
+
+const CONFIG_REQUIRED_MESSAGE = 'Informe o ID da configuração de login.';
+const CONFIG_NOT_USED_MESSAGE = 'Esta rede não usa configuração de login.';
 
 type UpdaterNames = ReadonlyMap<string, string>;
 
@@ -97,24 +102,36 @@ export class IntegrationsService {
     const changed = await this.prisma.$transaction(async (tx) => {
       const row = await tx.integrationSetting.findUnique({
         where: { key: network },
-        select: { clientId: true, secretEnc: true },
+        select: { clientId: true, secretEnc: true, options: true },
       });
       const sameApp = row?.clientId === input.clientId;
+      const details: FieldError[] = [];
       if (input.clientSecret === undefined && !(sameApp && this.isReadable(row.secretEnc))) {
         const message = row?.clientId && !sameApp ? SECRET_REQUIRED_NEW_APP_MESSAGE : SECRET_REQUIRED_MESSAGE;
-        const details: FieldError[] = [{ path: 'clientSecret', message }];
-        throw new AppException('VALIDATION_ERROR', 422, message, { details });
+        details.push({ path: 'clientSecret', message });
       }
+      // A configuração de login pertence ao aplicativo: trocou o aplicativo, a gravada não serve mais.
+      const savedConfigId = sameApp ? readPanelConfigId(row.options) : null;
+      const configId = input.configId ?? savedConfigId;
+      if (usesLoginConfig(network) && configId === null) {
+        details.push({ path: 'configId', message: CONFIG_REQUIRED_MESSAGE });
+      } else if (!usesLoginConfig(network) && input.configId !== undefined) {
+        details.push({ path: 'configId', message: CONFIG_NOT_USED_MESSAGE });
+      }
+      const [firstError] = details;
+      if (firstError) throw new AppException('VALIDATION_ERROR', 422, firstError.message, { details });
 
       const fields: string[] = [];
       if (!sameApp) fields.push('clientId');
       if (input.clientSecret !== undefined) fields.push('clientSecret');
-      // Mesmo identificador e segredo mantido: não há o que gravar nem o que auditar.
+      if (configId !== savedConfigId) fields.push('configId');
+      // Tudo igual ao gravado: não há o que gravar nem o que auditar.
       if (fields.length === 0) return false;
 
       const data = {
         clientId: input.clientId,
         ...(input.clientSecret !== undefined ? { secretEnc: this.cipher.encrypt(input.clientSecret) } : {}),
+        ...(configId !== null ? { options: { configId } } : {}),
         updatedById: auth.user.id,
       };
       await tx.integrationSetting.upsert({
@@ -151,7 +168,10 @@ export class IntegrationsService {
           workspaceId: null,
           entity: 'integration',
           entityId: network,
-          meta: { integration: network, fields: ['clientId', 'clientSecret'] },
+          meta: {
+            integration: network,
+            fields: ['clientId', 'clientSecret', ...(usesLoginConfig(network) ? ['configId'] : [])],
+          },
           request,
         },
         tx,
@@ -364,6 +384,7 @@ export class IntegrationsService {
       network: app.network,
       clientId: app.clientId,
       secretSet: app.clientSecret !== null,
+      configId: app.configId,
       source: app.source,
       envFallback: app.envFallback,
       configured: app.configured,

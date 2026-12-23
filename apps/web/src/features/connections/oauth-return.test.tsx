@@ -96,6 +96,7 @@ describe('Conexões — retorno do login oficial', () => {
     ['OAUTH_DENIED', 'Você não autorizou o acesso na página do TikTok, então nada foi conectado.'],
     ['OAUTH_STATE_INVALID', 'O retorno do login não é válido, venceu ou chegou por outro navegador.'],
     ['ACCOUNT_IN_ANOTHER_BLOCK', 'Esta conta do TikTok já está conectada em outro bloco desta área.'],
+    ['SINGLE_ACCOUNT_REQUIRED', 'O login precisa liberar exatamente uma conta do TikTok para este bloco'],
     ['NETWORK_ALREADY_CONNECTED', 'Este bloco já tem uma conta do TikTok.'],
     ['PROVIDER_NOT_CONFIGURED', 'O TikTok não está configurado neste servidor.'],
     ['PROVIDER_ERROR', 'O TikTok respondeu com erro e a conexão não foi concluída.'],

@@ -42,3 +42,6 @@ plan
 .railway
 docker-compose.yml
 deploy/*.example
+
+# Credenciais baixadas dos painéis das redes
+client_secret*.json

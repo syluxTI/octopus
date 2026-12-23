@@ -93,7 +93,7 @@ describe('InstagramPublishAdapter', () => {
     // 1ª chamada: contêiner criado e estado gravado na hora.
     expect(await session.call(adapter)).toMatchObject({ status: 'pending', checkAfterSeconds: 30 });
     const create = calls[0]!;
-    expect(create.url.origin).toBe('https://graph.instagram.com');
+    expect(create.url.origin).toBe('https://graph.facebook.com');
     expect(create.headers.get('authorization')).toBe(`Bearer ${TEST_TOKEN}`);
     expect(create.url.search).toBe('');
     expect(create.json).toEqual({

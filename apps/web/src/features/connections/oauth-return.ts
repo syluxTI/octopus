@@ -65,6 +65,8 @@ export function oauthErrorNotice(code: ErrorCode | null, network: Network | null
         return 'O retorno do login não é válido, venceu ou chegou por outro navegador. O login precisa ser concluído em até 10 minutos, no mesmo navegador em que começou. Tente de novo.';
       case 'ACCOUNT_IN_ANOTHER_BLOCK':
         return `Esta conta ${of} já está conectada em outro bloco desta área. A mesma conta não entra em dois blocos: desconecte-a do outro bloco ou entre com outra conta.`;
+      case 'SINGLE_ACCOUNT_REQUIRED':
+        return `O login precisa liberar exatamente uma conta ${of} para este bloco, e liberou nenhuma ou mais de uma. Tente de novo e, na página de autorização, marque só a conta deste bloco.`;
       case 'NETWORK_ALREADY_CONNECTED':
         return `Este bloco já tem uma conta ${of}. Para trocar de conta, desconecte a atual primeiro.`;
       case 'CONFLICT':

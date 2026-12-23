@@ -16,6 +16,8 @@ interface Built {
   provider: OAuthProvider;
   clientId: string;
   clientSecret: string;
+  /** Configuração de login (só Instagram). */
+  configId: string | null;
 }
 
 /**
@@ -51,6 +53,7 @@ export class OAuthProvidersRegistry extends OAuthProviders {
         provider: new SimulationOAuthProvider(network),
         clientId: '',
         clientSecret: '',
+        configId: null,
       });
     }
   }
@@ -81,11 +84,16 @@ export class OAuthProvidersRegistry extends OAuthProviders {
       const existing = this.providers.get(network);
       if (!app.configured || !app.clientId || !app.clientSecret) {
         this.providers.delete(network);
-      } else if (existing?.clientId !== app.clientId || existing.clientSecret !== app.clientSecret) {
+      } else if (
+        existing?.clientId !== app.clientId ||
+        existing.clientSecret !== app.clientSecret ||
+        existing.configId !== app.configId
+      ) {
         this.providers.set(network, {
-          provider: this.build(network, app.clientId, app.clientSecret),
+          provider: this.build(network, app.clientId, app.clientSecret, app.configId ?? ''),
           clientId: app.clientId,
           clientSecret: app.clientSecret,
+          configId: app.configId,
         });
       }
     }
@@ -93,14 +101,20 @@ export class OAuthProvidersRegistry extends OAuthProviders {
     return this.providers;
   }
 
-  private build(network: Network, clientId: string, clientSecret: string): OAuthProvider {
+  private build(network: Network, clientId: string, clientSecret: string, configId: string): OAuthProvider {
     const { http } = this;
     const graphVersion = this.config.env.META_GRAPH_VERSION;
     switch (network) {
       case 'FACEBOOK':
         return new FacebookOAuthProvider({ appId: clientId, appSecret: clientSecret, graphVersion, http });
       case 'INSTAGRAM':
-        return new InstagramOAuthProvider({ appId: clientId, appSecret: clientSecret, graphVersion, http });
+        return new InstagramOAuthProvider({
+          appId: clientId,
+          appSecret: clientSecret,
+          configId,
+          graphVersion,
+          http,
+        });
       case 'TIKTOK':
         return new TikTokOAuthProvider({ clientKey: clientId, clientSecret, http });
       case 'YOUTUBE':

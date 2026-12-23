@@ -80,6 +80,7 @@ const NO_CREDENTIALS: EnvOverrides = {
   META_APP_SECRET: '',
   INSTAGRAM_APP_ID: '',
   INSTAGRAM_APP_SECRET: '',
+  INSTAGRAM_LOGIN_CONFIG_ID: '',
   TIKTOK_CLIENT_KEY: '',
   TIKTOK_CLIENT_SECRET: '',
   GOOGLE_CLIENT_ID: '',
@@ -304,6 +305,7 @@ describe('integrações pelo painel: redes (simulação desligada)', () => {
       network: 'FACEBOOK',
       clientId: 'meta-app-do-ambiente',
       secretSet: true,
+      configId: null,
       source: 'ENV',
       envFallback: true,
       configured: true,
@@ -317,6 +319,7 @@ describe('integrações pelo painel: redes (simulação desligada)', () => {
         network,
         clientId: null,
         secretSet: false,
+        configId: null,
         source: 'NONE',
         envFallback: false,
         configured: false,
@@ -502,11 +505,47 @@ describe('integrações pelo painel: redes (simulação desligada)', () => {
         .expect(422);
       expect(refused.body.details).toEqual([
         { path: 'clientSecret', message: 'Informe a chave secreta do aplicativo.' },
+        { path: 'configId', message: 'Informe o ID da configuração de login.' },
       ]);
 
       await admin.client.delete('/integrations/networks/instagram').expect(200);
       expect(await rowOf('INSTAGRAM')).toBeNull();
     });
+  });
+
+  it('Instagram: grava, mantém e troca a configuração de login; as outras redes a recusam', async () => {
+    const path = '/integrations/networks/instagram';
+    const first = await admin.client
+      .put(path)
+      .send({ clientId: 'meta-1', clientSecret: 'segredo-ig-1', configId: 'config-1' })
+      .expect(200);
+    expect(first.body).toMatchObject({ clientId: 'meta-1', configId: 'config-1', configured: true });
+    expect((await rowOf('INSTAGRAM'))?.options).toEqual({ configId: 'config-1' });
+
+    const kept = await admin.client.put(path).send({ clientId: 'meta-1' }).expect(200);
+    expect(kept.body.configId).toBe('config-1');
+    const swapped = await admin.client
+      .put(path)
+      .send({ clientId: 'meta-1', configId: 'config-2' })
+      .expect(200);
+    expect(swapped.body).toMatchObject({ configId: 'config-2', secretSet: true });
+
+    // Outro aplicativo: a configuração gravada pertence ao anterior.
+    const other = await admin.client
+      .put(path)
+      .send({ clientId: 'meta-2', clientSecret: 'segredo-ig-2' })
+      .expect(422);
+    expect(other.body.details).toEqual([
+      { path: 'configId', message: 'Informe o ID da configuração de login.' },
+    ]);
+    const refused = await admin.client
+      .put('/integrations/networks/facebook')
+      .send({ clientId: 'meta-1', clientSecret: 'segredo-fb', configId: 'config-1' })
+      .expect(422);
+    expect(refused.body.details).toEqual([
+      { path: 'configId', message: 'Esta rede não usa configuração de login.' },
+    ]);
+    await admin.client.delete(path).expect(200);
   });
 
   describe('DELETE /integrations/networks/:network', () => {

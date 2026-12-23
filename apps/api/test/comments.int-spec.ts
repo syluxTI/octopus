@@ -452,7 +452,7 @@ describe('coleta dos comentários', () => {
 
   it('conexão sem a permissão de comentários, coleta desligada e entrega fora da janela não leem a rede', async () => {
     const old = await scenario({
-      scopes: ['instagram_business_basic', 'instagram_business_content_publish'],
+      scopes: ['instagram_basic', 'instagram_content_publish'],
     });
     await expect(collect(old)).resolves.toBe('unauthorized');
     const unknown = await scenario({ scopes: [] });
@@ -926,7 +926,7 @@ describe('aprovar e enviar a resposta', () => {
       .expect(422);
     await scn.logged.client.post(`/comments/${comment.id}/reply`).send({}).expect(422);
 
-    const old = await scenario({ scopes: ['instagram_business_basic'] });
+    const old = await scenario({ scopes: ['instagram_basic'] });
     const legacy = await addComment(old);
     const refused = await old.logged.client
       .post(`/comments/${legacy.id}/reply`)

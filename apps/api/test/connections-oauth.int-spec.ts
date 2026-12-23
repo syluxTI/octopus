@@ -22,6 +22,7 @@ import {
 } from '../src/modules/connections/connections.service.js';
 import { OAuthFlowService } from '../src/modules/connections/oauth-flow.service.js';
 import { ProviderError } from '../src/providers/provider.types.js';
+import { ACCOUNT_MISMATCH_CODE, SINGLE_ACCOUNT_REQUIRED_CODE } from '../src/providers/oauth/oauth-common.js';
 import {
   captureRealtime,
   connectNetwork,
@@ -682,6 +683,50 @@ describe('login oficial das redes e conexões', () => {
       expect(
         await auditRows({ action: 'connection.reconnected', entityId: fixture.account.id }),
       ).toHaveLength(1);
+    });
+
+    it('login que libera várias contas: informa as já conhecidas à rede e traduz a recusa para a tela', async () => {
+      const user = await createLoggedUser(ctx, 'CLIENT');
+      const stranger = await createLoggedUser(ctx, 'CLIENT');
+      const network = 'INSTAGRAM' as const;
+      const fixture = await createConnection(ctx, {
+        workspaceId: user.workspaceId,
+        network,
+        externalId: 'ig-ja-conectada',
+      });
+      // Conta de outra área: não pode aparecer entre as conhecidas.
+      await createConnection(ctx, {
+        workspaceId: stranger.workspaceId,
+        network,
+        externalId: 'ig-de-outra-area',
+      });
+      const block = await createBlock(ctx, user.workspaceId);
+      const provider = ctx.providers.of(network);
+
+      provider.failNext(
+        'fetchAccount',
+        new ProviderError('PERMISSION', 'Mais de uma conta.', { code: SINGLE_ACCOUNT_REQUIRED_CODE }),
+      );
+      expect(await connectNetwork(ctx, user.client, block.id, network)).toMatchObject({
+        resultado: 'erro',
+        codigo: 'SINGLE_ACCOUNT_REQUIRED',
+      });
+      expect(await connectionOf(user.client, block.id, network)).toBeUndefined();
+
+      provider.failNext(
+        'fetchAccount',
+        new ProviderError('AUTH', 'Conta não liberada.', { code: ACCOUNT_MISMATCH_CODE }),
+      );
+      const login = await startOAuth(user.client, `/connections/${fixture.account.id}/reconnect`);
+      expect(
+        returnParams(
+          await oauthReturn(ctx, 'instagram', { state: login.state, code: 'codigo-1' }, login.flowCookie),
+        ),
+      ).toMatchObject({ resultado: 'erro', codigo: 'CONFLICT' });
+      expect(provider.calls.accountHints).toEqual([
+        { connectedExternalIds: ['ig-ja-conectada'] },
+        { expectedExternalId: 'ig-ja-conectada' },
+      ]);
     });
 
     it('reconectar com OUTRA conta é recusado e nada muda', async () => {

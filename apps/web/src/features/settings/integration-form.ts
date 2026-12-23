@@ -6,6 +6,7 @@ import {
   type NetworkIntegration,
   type SaveAiIntegrationRequest,
   type SaveNetworkIntegrationRequest,
+  usesLoginConfig,
 } from '@octopus/shared';
 import { formatDateTime, formatNumber, pluralize, type StatusTone } from '@/design-system';
 import { errorMessage, isApiError } from '@/lib/api';
@@ -73,7 +74,7 @@ export function issuesByField<F extends string>(
 }
 
 // ── Redes ────────────────────────────────────────────────────────────────────
-export const NETWORK_FORM_FIELDS = ['clientId', 'clientSecret'] as const;
+export const NETWORK_FORM_FIELDS = ['clientId', 'configId', 'clientSecret'] as const;
 export type NetworkFieldErrors = Partial<Record<(typeof NETWORK_FORM_FIELDS)[number], string>>;
 
 export interface NetworkFormCheck {
@@ -81,6 +82,8 @@ export interface NetworkFormCheck {
   body: SaveNetworkIntegrationRequest | null;
   errors: NetworkFieldErrors;
   idChanged: boolean;
+  /** A configuração de login (só Instagram) mudou. */
+  configChanged: boolean;
   /** O painel já guarda um segredo para o identificador em uso. */
   panelHasSecret: boolean;
   secretRequired: boolean;
@@ -90,12 +93,23 @@ export interface NetworkFormCheck {
  * Confere o formulário de uma rede com o schema do contrato e com a regra do PUT: a chave secreta é obrigatória
  * na primeira gravação pelo painel ou quando o identificador muda; senão, em branco mantém a gravada.
  */
-export function checkNetworkForm(integration: NetworkIntegration, clientId: string, clientSecret: string): NetworkFormCheck {
+export function checkNetworkForm(
+  integration: NetworkIntegration,
+  clientId: string,
+  clientSecret: string,
+  configId = '',
+): NetworkFormCheck {
+  const needsConfig = usesLoginConfig(integration.network);
+  const configChanged = needsConfig && configId.trim() !== (integration.configId ?? '');
   const idChanged = clientId.trim() !== (integration.clientId ?? '');
   const panelHasSecret = integration.source === 'PANEL' && integration.secretSet;
   const secretRequired = !panelHasSecret || idChanged;
   const hasSecret = clientSecret.trim() !== '';
-  const parsed = saveNetworkIntegrationRequestSchema.safeParse({ clientId, ...(hasSecret ? { clientSecret } : {}) });
+  const parsed = saveNetworkIntegrationRequestSchema.safeParse({
+    clientId,
+    ...(hasSecret ? { clientSecret } : {}),
+    ...(needsConfig ? { configId } : {}),
+  });
   const errors: NetworkFieldErrors = parsed.success ? {} : issuesByField(parsed.error.issues, NETWORK_FORM_FIELDS);
   if (secretRequired && !hasSecret) {
     errors.clientSecret =
@@ -103,8 +117,8 @@ export function checkNetworkForm(integration: NetworkIntegration, clientId: stri
         ? 'Você trocou o identificador: informe a chave secreta do novo aplicativo'
         : 'Informe a chave secreta do aplicativo';
   }
-  const valid = parsed.success && !errors.clientId && !errors.clientSecret;
-  return { body: valid ? parsed.data : null, errors, idChanged, panelHasSecret, secretRequired };
+  const valid = parsed.success && !errors.clientId && !errors.configId && !errors.clientSecret;
+  return { body: valid ? parsed.data : null, errors, idChanged, configChanged, panelHasSecret, secretRequired };
 }
 
 // ── IA ───────────────────────────────────────────────────────────────────────

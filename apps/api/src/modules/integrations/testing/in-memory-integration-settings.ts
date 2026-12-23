@@ -57,13 +57,16 @@ export class InMemoryIntegrationSettings extends IntegrationSettings {
 /** Linha do painel para os testes (segredo já "decifrado"). */
 export function panelEntry(
   key: string,
-  values: Partial<Pick<PanelEntry, 'clientId' | 'secret' | 'model' | 'updatedAt' | 'updatedById'>> = {},
+  values: Partial<
+    Pick<PanelEntry, 'clientId' | 'secret' | 'model' | 'configId' | 'updatedAt' | 'updatedById'>
+  > = {},
 ): PanelEntry {
   return {
     key,
     clientId: values.clientId ?? null,
     secret: values.secret ?? null,
     model: values.model ?? null,
+    configId: values.configId ?? null,
     updatedAt: values.updatedAt ?? new Date('2026-12-03T12:00:00.000Z'),
     updatedById: values.updatedById ?? null,
   };

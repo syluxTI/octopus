@@ -1,63 +1,70 @@
 import { ensureMetaOk } from '../errors/meta.errors.js';
 import { unexpectedResponseError } from '../errors/provider-errors.js';
-import { asRecord, type JsonRecord, readArray, readNumber, readString } from '../http/json.js';
+import { type JsonRecord, readArray, readNumber, readRecord, readString } from '../http/json.js';
 import type { ProviderHttpClient } from '../http/provider-http.js';
-import type { OAuthProvider, ProviderAccount, TokenSet } from '../provider.types.js';
 import {
+  type AccountHints,
+  type OAuthProvider,
+  type ProviderAccount,
+  ProviderError,
+  type TokenSet,
+} from '../provider.types.js';
+import {
+  ACCOUNT_MISMATCH_CODE,
   type AuthorizeInput,
   cannotRefreshError,
   type Clock,
   expiresAt,
   parseScopes,
   rethrowExchangeFailure,
+  SINGLE_ACCOUNT_REQUIRED_CODE,
   systemClock,
   type ExchangeInput,
 } from './oauth-common.js';
 
 /**
- * LOGIN DO INSTAGRAM — fluxo "Instagram Login" (Business Login for Instagram), docs/integracoes.md §1.1.
- * Credenciais próprias (`INSTAGRAM_APP_ID/SECRET`), host `graph.instagram.com`. NÃO é o login via Facebook.
+ * LOGIN DO INSTAGRAM — "Unified Login" da Meta, docs/integracoes.md §1.1 (fluxo B) e §8.1. É o único oferecido a
+ * aplicativos novos. Usa o ID e a chave do APLICATIVO DA META mais o `config_id` da configuração de login criada no
+ * painel; as permissões vêm dessa configuração (`scope` não pode acompanhar `config_id`). Host `graph.facebook.com`.
  *
  * SEMÂNTICA DO `TokenSet`
- *   accessToken            token de LONGA duração (60 dias). `exchangeCode` já troca o de curta (1 h) pelo de longa.
- *   refreshToken           null: quem se renova é o próprio token.
- *   accessTokenExpiresAt   agora + `expires_in` devolvido pela rede.
- *   refreshTokenExpiresAt  null: renovando antes de vencer, o acesso não tem prazo fixo.
- *   scopes                 permissões concedidas (`permissions` da troca do código); em `refresh` a rede não as
- *                          informa e a lista sai vazia (quem grava mantém as guardadas).
+ *   accessToken            token de usuário do sistema (integração empresarial). Não representa a conta do Instagram:
+ *                          `/me` é o usuário do sistema, e as contas liberadas vêm de `assigned_instagram_accounts`.
+ *   refreshToken           null: não existe.
+ *   accessTokenExpiresAt   null quando a rede não informa validade (o padrão é não vencer); a configuração pode
+ *                          limitar a 60 dias, e aí vale `expires_in`.
+ *   scopes                 permissões concedidas segundo `debug_token`; se a leitura falhar, as esperadas.
  *
- * RENOVAÇÃO: a rede só renova token com pelo menos 24 h de vida e ainda não vencido. `refresh` recebe o campo
- * opcional `accessTokenExpiresAt`: com ele, um token novo demais é devolvido como está, sem chamar a rede e sem
- * erro. Sem ele não há como saber a idade do token e a chamada é feita sempre.
- * Token vencido não se renova: a rede responde erro 190 (AUTH) e o usuário reconecta.
+ * RENOVAÇÃO: não há. `refresh` devolve o conjunto atual enquanto ele vale e lança AUTH (reconectar) quando venceu.
  *
- * PKCE: a doc não prevê. `accountHint`: a doc não tem parâmetro de dica de conta (ignorado).
- * Sem `revoke`: a doc não traz revogação para este fluxo.
+ * VÁRIAS CONTAS NO MESMO LOGIN: a pessoa pode liberar mais de uma conta, e o bloco do Octopus tem uma só.
+ *   - reconexão e conferência: vale a conta já conectada (`expectedExternalId`); se ela não veio, `ACCOUNT_MISMATCH_CODE`;
+ *   - conexão nova: as que já estão em outros blocos (`connectedExternalIds`) saem da escolha. Sobrando uma, é ela;
+ *     sobrando várias (ou se nenhuma foi liberada), `SINGLE_ACCOUNT_REQUIRED_CODE`: o sistema não escolhe sozinho.
  *
- * PERFIL: `GET /me?fields=user_id,username,name,account_type,profile_picture_url,followers_count`. O identificador
- * usado é `user_id` (o <IG_ID> das chamadas de publicação e métricas), não o `id` (que é o id do usuário no app).
+ * NÃO VERIFICADO (conferir no primeiro login real): `state` e `redirect_uri` na troca do código não aparecem nas
+ * páginas do Unified Login, mas são exigidos no login manual do Facebook, que usa os mesmos endereços (§1.1, fluxo C).
  * `url` fica null: o formato do endereço público do perfil não consta na documentação oficial consultada.
  */
 export const INSTAGRAM_OAUTH_SCOPES = [
-  'instagram_business_basic',
-  'instagram_business_content_publish',
-  'instagram_business_manage_insights',
+  'instagram_basic',
+  'instagram_content_publish',
+  'instagram_manage_insights',
   // Onda 6: ler e responder comentários (docs/integracoes.md §1.7).
-  'instagram_business_manage_comments',
+  'instagram_manage_comments',
 ] as const;
 
-const AUTHORIZE_URL = 'https://www.instagram.com/oauth/authorize';
-const CODE_EXCHANGE_URL = 'https://api.instagram.com/oauth/access_token';
-const GRAPH_HOST = 'https://graph.instagram.com';
-const PROFILE_FIELDS = 'user_id,username,name,account_type,profile_picture_url,followers_count';
-
-/** Validade nominal do token de longa duração e idade mínima para renovar (§1.1). */
-const LONG_LIVED_SECONDS = 60 * 24 * 60 * 60;
-const MIN_AGE_TO_REFRESH_SECONDS = 24 * 60 * 60;
+const PROFILE_FIELDS = 'id,username,name,profile_picture_url,followers_count';
+const ACCOUNTS_PER_REQUEST = 100;
+/** Teto de páginas de resultado lidas (proteção contra laço). */
+const MAX_ACCOUNT_REQUESTS = 20;
 
 export interface InstagramOAuthOptions {
+  /** ID e chave secreta do aplicativo da Meta. */
   appId: string;
   appSecret: string;
+  /** Configuração de login criada no painel da Meta (`config_id`). */
+  configId: string;
   /** Versão da Graph API, ex.: "v27.0" (`META_GRAPH_VERSION`). */
   graphVersion: string;
   http: ProviderHttpClient;
@@ -71,110 +78,73 @@ export class InstagramOAuthProvider implements OAuthProvider {
 
   private readonly http: ProviderHttpClient;
   private readonly now: Clock;
+  private readonly graph: string;
 
   constructor(private readonly options: InstagramOAuthOptions) {
     this.http = options.http;
     this.now = options.now ?? systemClock;
+    this.graph = `https://graph.facebook.com/${options.graphVersion}`;
   }
 
   buildAuthorizeUrl(input: AuthorizeInput): string {
-    const url = new URL(AUTHORIZE_URL);
+    const url = new URL('https://www.facebook.com/dialog/oauth');
     url.searchParams.set('client_id', this.options.appId);
+    url.searchParams.set('config_id', this.options.configId);
     url.searchParams.set('redirect_uri', input.redirectUri);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('scope', this.scopes.join(','));
+    // Mostra sempre as opções de entrar com o Instagram e com o Facebook.
+    url.searchParams.set('prompt', 'login');
     url.searchParams.set('state', input.state);
     return url.toString();
   }
 
   async exchangeCode(input: ExchangeInput): Promise<TokenSet> {
     try {
-      const shortLived = ensureMetaOk(
-        this.network,
-        await this.http.request({
-          network: this.network,
-          method: 'POST',
-          url: CODE_EXCHANGE_URL,
-          form: {
-            client_id: this.options.appId,
-            client_secret: this.options.appSecret,
-            grant_type: 'authorization_code',
-            redirect_uri: input.redirectUri,
-            // O retorno do Instagram acrescenta "#_" ao código; não faz parte dele.
-            code: input.code.replace(/#_$/, ''),
-          },
-        }),
-      );
-      // A doc mostra a resposta dentro de `data: [...]`; aceita também o objeto direto.
-      const grant = asRecord(readArray(shortLived, 'data')[0]) ?? shortLived;
-      const shortToken = readString(grant, 'access_token');
-      if (!shortToken) throw unexpectedResponseError(this.network);
-      const granted = parseScopes(grant['permissions']);
-
-      const longLived = ensureMetaOk(
-        this.network,
-        await this.http.request({
-          network: this.network,
-          url: `${GRAPH_HOST}/access_token`,
-          query: {
-            grant_type: 'ig_exchange_token',
-            client_secret: this.options.appSecret,
-            access_token: shortToken,
-          },
-        }),
-      );
-      return this.toTokenSet(longLived, granted);
+      const body = await this.get('/oauth/access_token', {
+        client_id: this.options.appId,
+        redirect_uri: input.redirectUri,
+        client_secret: this.options.appSecret,
+        code: input.code,
+      });
+      const accessToken = readString(body, 'access_token');
+      if (!accessToken) throw unexpectedResponseError(this.network);
+      return {
+        accessToken,
+        refreshToken: null,
+        accessTokenExpiresAt: expiresAt(this.now(), readNumber(body, 'expires_in')),
+        refreshTokenExpiresAt: null,
+        scopes: await this.grantedScopes(accessToken),
+      };
     } catch (error) {
       rethrowExchangeFailure(error, this.network, true);
     }
   }
 
-  async refresh(current: {
+  refresh(current: {
     accessToken: string;
     refreshToken: string | null;
-    /** Permite aplicar a regra das 24 h sem chamar a rede. */
     accessTokenExpiresAt?: Date | null;
   }): Promise<TokenSet> {
-    if (!current.accessToken) throw cannotRefreshError(this.network);
     const expiry = current.accessTokenExpiresAt ?? null;
-    if (expiry) {
-      const remainingSeconds = (expiry.getTime() - this.now().getTime()) / 1000;
-      if (remainingSeconds > LONG_LIVED_SECONDS - MIN_AGE_TO_REFRESH_SECONDS) {
-        // Emitido há menos de 24 h: a rede ainda não renova. Segue valendo o conjunto atual.
-        return {
-          accessToken: current.accessToken,
-          refreshToken: null,
-          accessTokenExpiresAt: expiry,
-          refreshTokenExpiresAt: null,
-          scopes: [],
-        };
-      }
+    if (!current.accessToken || !expiry || expiry <= this.now()) {
+      return Promise.reject(cannotRefreshError(this.network));
     }
-    const body = ensureMetaOk(
-      this.network,
-      await this.http.request({
-        network: this.network,
-        url: `${GRAPH_HOST}/refresh_access_token`,
-        query: { grant_type: 'ig_refresh_token', access_token: current.accessToken },
-      }),
-    );
-    // A renovação não informa permissões: lista vazia, para as guardadas continuarem valendo.
-    return { ...this.toTokenSet(body, []), scopes: [] };
+    // Ainda vale: segue o conjunto atual até vencer (lista vazia = quem grava mantém as permissões guardadas).
+    return Promise.resolve({
+      accessToken: current.accessToken,
+      refreshToken: null,
+      accessTokenExpiresAt: expiry,
+      refreshTokenExpiresAt: null,
+      scopes: [],
+    });
   }
 
-  async fetchAccount(accessToken: string): Promise<ProviderAccount> {
-    const body = ensureMetaOk(
-      this.network,
-      await this.http.request({
-        network: this.network,
-        url: `${GRAPH_HOST}/${this.options.graphVersion}/me`,
-        query: { fields: PROFILE_FIELDS, access_token: accessToken },
-      }),
-    );
-    // O exemplo oficial devolve `data: [{...}]`; aceita também o objeto direto.
-    const user = asRecord(readArray(body, 'data')[0]) ?? body;
-    const externalId = readString(user, 'user_id');
-    if (!externalId) throw unexpectedResponseError(this.network);
+  async fetchAccount(accessToken: string, hints: AccountHints = {}): Promise<ProviderAccount> {
+    const externalId = this.chooseAccount(await this.assignedAccountIds(accessToken), hints);
+    const user = await this.get(`/${encodeURIComponent(externalId)}`, {
+      fields: PROFILE_FIELDS,
+      access_token: accessToken,
+    });
     const username = readString(user, 'username');
     const name = readString(user, 'name') ?? username ?? 'Conta do Instagram';
     const avatarUrl = readString(user, 'profile_picture_url');
@@ -194,19 +164,77 @@ export class InstagramOAuthProvider implements OAuthProvider {
           followerCount: readNumber(user, 'followers_count'),
         },
       ],
-      meta: { accountType: readString(user, 'account_type') },
     };
   }
 
-  private toTokenSet(body: JsonRecord, granted: string[]): TokenSet {
-    const accessToken = readString(body, 'access_token');
-    if (!accessToken) throw unexpectedResponseError(this.network);
-    return {
-      accessToken,
-      refreshToken: null,
-      accessTokenExpiresAt: expiresAt(this.now(), readNumber(body, 'expires_in')),
-      refreshTokenExpiresAt: null,
-      scopes: granted.length > 0 ? granted : [...this.scopes],
-    };
+  private chooseAccount(ids: readonly string[], hints: AccountHints): string {
+    const { expectedExternalId } = hints;
+    if (expectedExternalId) {
+      if (ids.includes(expectedExternalId)) return expectedExternalId;
+      throw new ProviderError(
+        'AUTH',
+        'O login do Instagram não liberou a conta que estava conectada. Reconecte e marque essa conta.',
+        { code: ACCOUNT_MISMATCH_CODE },
+      );
+    }
+    const connected = new Set(hints.connectedExternalIds ?? []);
+    const available = ids.filter((id) => !connected.has(id));
+    // Todas já conectadas: devolve uma delas, e quem chama avisa que a conta está em outro bloco.
+    const [only, ...others] = available.length > 0 ? available : ids.slice(0, 1);
+    if (only && others.length === 0) return only;
+    throw new ProviderError(
+      'PERMISSION',
+      only
+        ? 'O login liberou mais de uma conta do Instagram. Conecte de novo e marque só a conta deste bloco.'
+        : 'O login não liberou nenhuma conta do Instagram. Conecte de novo e marque a conta deste bloco.',
+      { code: SINGLE_ACCOUNT_REQUIRED_CODE },
+    );
+  }
+
+  /** Contas profissionais liberadas no login (o `id` é o <IG_ID> das chamadas de publicação e métricas). */
+  private async assignedAccountIds(accessToken: string): Promise<string[]> {
+    const ids = new Set<string>();
+    let after: string | null = null;
+    for (let request = 0; request < MAX_ACCOUNT_REQUESTS; request += 1) {
+      const body = await this.get('/me/assigned_instagram_accounts', {
+        fields: 'id,username',
+        limit: ACCOUNTS_PER_REQUEST,
+        after,
+        access_token: accessToken,
+      });
+      if (!Array.isArray(body['data'])) throw unexpectedResponseError(this.network);
+      for (const item of readArray(body, 'data')) {
+        const id = readString(item, 'id');
+        if (id) ids.add(id);
+      }
+      // Paginação por cursor: sem `next`, esta foi a última página.
+      const paging = readRecord(body, 'paging');
+      after = readString(readRecord(paging, 'cursors'), 'after');
+      if (!after || !readString(paging, 'next')) break;
+    }
+    return [...ids];
+  }
+
+  /** Permissões do token por `debug_token` (§2.1). Melhor esforço: a falha não impede o login. */
+  private async grantedScopes(accessToken: string): Promise<string[]> {
+    try {
+      const body = await this.get('/debug_token', {
+        input_token: accessToken,
+        access_token: `${this.options.appId}|${this.options.appSecret}`,
+      });
+      const granted = parseScopes(readRecord(body, 'data')?.['scopes']);
+      if (granted.length > 0) return granted;
+    } catch (error) {
+      if (!(error instanceof ProviderError)) throw error;
+    }
+    return [...this.scopes];
+  }
+
+  private async get(path: string, query: Record<string, string | number | null>): Promise<JsonRecord> {
+    return ensureMetaOk(
+      this.network,
+      await this.http.request({ network: this.network, url: `${this.graph}${path}`, query }),
+      this.now(),
+    );
   }
 }

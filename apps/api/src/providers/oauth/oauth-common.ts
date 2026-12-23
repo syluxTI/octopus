@@ -5,6 +5,10 @@ import { type OAuthProvider, ProviderError } from '../provider.types.js';
 export type AuthorizeInput = Parameters<OAuthProvider['buildAuthorizeUrl']>[0];
 export type ExchangeInput = Parameters<OAuthProvider['exchangeCode']>[0];
 
+/** Códigos de `ProviderError` de `fetchAccount` que o retorno do login traduz para a tela. */
+export const ACCOUNT_MISMATCH_CODE = 'expected_account_missing';
+export const SINGLE_ACCOUNT_REQUIRED_CODE = 'single_account_required';
+
 /** Relógio injetável (os testes fixam a hora para conferir as validades). */
 export type Clock = () => Date;
 

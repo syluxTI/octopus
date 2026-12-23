@@ -39,6 +39,7 @@ export function NetworkIntegrationCard({ integration, simulation }: NetworkInteg
 
   // null = a pessoa não mexeu: o campo acompanha o identificador em uso.
   const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftConfig, setDraftConfig] = useState<string | null>(null);
   const [secret, setSecret] = useState('');
   const [secretTouched, setSecretTouched] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -50,19 +51,22 @@ export function NetworkIntegrationCard({ integration, simulation }: NetworkInteg
   const [secretVersion, setSecretVersion] = useState(0);
   const [guideOpen, setGuideOpen] = useState(source === 'NONE');
   const idRef = useRef<HTMLInputElement>(null);
+  const configRef = useRef<HTMLInputElement>(null);
   const secretRef = useRef<HTMLInputElement>(null);
 
   const clientId = draftId ?? integration.clientId ?? '';
-  const check = checkNetworkForm(integration, clientId, secret);
-  const dirty = check.idChanged || secret.trim() !== '';
+  const configId = draftConfig ?? integration.configId ?? '';
+  const check = checkNetworkForm(integration, clientId, secret, configId);
+  const dirty = check.idChanged || check.configChanged || secret.trim() !== '';
   const busy = save.isPending || clear.isPending;
-  const invalid = check.body === null || Boolean(serverErrors.clientId ?? serverErrors.clientSecret);
+  const invalid = check.body === null || Boolean(serverErrors.clientId ?? serverErrors.configId ?? serverErrors.clientSecret);
   // "Salvar" fica desligado enquanto há erro, então o motivo precisa estar à vista sem depender de um envio:
   // o identificador acusa o erro assim que algo é digitado no cartão; a chave secreta, depois que a pessoa passa
   // por ela (antes disso, a ajuda do campo já diz quando ela é obrigatória) ou, na hora, quando trocar o
   // identificador de um aplicativo já gravado passa a exigi-la.
   const shownErrors: NetworkFieldErrors = {
     clientId: serverErrors.clientId ?? (submitted || dirty || draftId !== null ? check.errors.clientId : undefined),
+    configId: serverErrors.configId ?? (submitted || draftConfig !== null ? check.errors.configId : undefined),
     clientSecret:
       serverErrors.clientSecret ??
       (submitted || secretTouched || (check.idChanged && check.panelHasSecret) ? check.errors.clientSecret : undefined),
@@ -70,12 +74,14 @@ export function NetworkIntegrationCard({ integration, simulation }: NetworkInteg
 
   const focusFirst = (errors: NetworkFieldErrors) => {
     if (errors.clientId) idRef.current?.focus();
+    else if (errors.configId) configRef.current?.focus();
     else if (errors.clientSecret) secretRef.current?.focus();
   };
 
   /** Esvazia o que foi digitado, inclusive a chave secreta. */
   const resetDraft = () => {
     setDraftId(null);
+    setDraftConfig(null);
     setSecret('');
     setSecretTouched(false);
     setSubmitted(false);
@@ -202,6 +208,28 @@ export function NetworkIntegrationCard({ integration, simulation }: NetworkInteg
             }}
           />
         </Field>
+
+        {names.configId ? (
+          <Field
+            label={names.configId}
+            hint="O número da configuração criada no painel da Meta. Não é segredo."
+            error={shownErrors.configId}
+            required
+          >
+            <Input
+              ref={configRef}
+              value={configId}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(event) => {
+                setDraftConfig(event.target.value);
+                setServerErrors((current) => ({ ...current, configId: undefined }));
+              }}
+            />
+          </Field>
+        ) : null}
 
         <Field label={names.clientSecret} hint={secretHint} error={shownErrors.clientSecret} required={check.secretRequired}>
           <SecretInput

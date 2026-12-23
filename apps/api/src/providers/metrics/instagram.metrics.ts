@@ -1,6 +1,6 @@
 import { ensureMetaOk, isMetaError } from '../errors/meta.errors.js';
 import { unexpectedResponseError } from '../errors/provider-errors.js';
-import { asRecord, readArray, readNumber } from '../http/json.js';
+import { asRecord, readNumber } from '../http/json.js';
 import type { ProviderHttpClient } from '../http/provider-http.js';
 import { type Clock, systemClock } from '../oauth/oauth-common.js';
 import type { MetricsAdapter, PostMetrics, ProfileCredentials } from '../provider.types.js';
@@ -9,20 +9,20 @@ import { maskPostMetrics } from './metrics-catalog.js';
 import { assertDestinationOf, type PostMetricsInput, toCount } from './metrics-common.js';
 
 /**
- * MÉTRICAS DO INSTAGRAM (Instagram API com Instagram Login) — docs/integracoes.md §1.6 e §8.1.
+ * MÉTRICAS DO INSTAGRAM (Instagram API com Unified Login) — docs/integracoes.md §1.6 e §8.1.
  *
- * POST   GET https://graph.instagram.com/<versão>/<IG_MEDIA_ID>/insights?metric=views,likes,comments,shares,saved
+ * POST   GET https://graph.facebook.com/<versão>/<IG_MEDIA_ID>/insights?metric=views,likes,comments,shares,saved
  *        As cinco métricas valem para Reels; o período é sempre `lifetime` (acumulado). Permissões:
- *        `instagram_business_basic` e `instagram_business_manage_insights` (pedidas no login).
+ *        `instagram_basic` e `instagram_manage_insights` (pedidas no login).
  *        A rede pode atrasar os dados em até 48 h; métrica ainda sem dado não vem na resposta e sai `null`.
- * PERFIL GET https://graph.instagram.com/<versão>/me?fields=user_id,followers_count → total de seguidores.
+ * PERFIL GET https://graph.facebook.com/<versão>/<IG_ID>?fields=followers_count → total de seguidores.
  *
  * O ganho de seguidores do dia é calculado pelo Octopus (diferença entre medições): `follows_and_unfollows` não
  * devolve dados para contas com menos de 100 seguidores.
  */
 const NETWORK = 'INSTAGRAM' as const;
 const DESTINATION = 'INSTAGRAM_REELS' as const;
-const DEFAULT_GRAPH_BASE_URL = 'https://graph.instagram.com';
+const DEFAULT_GRAPH_BASE_URL = 'https://graph.facebook.com';
 export const INSTAGRAM_POST_METRICS = 'views,likes,comments,shares,saved';
 
 export interface InstagramMetricsOptions {
@@ -87,13 +87,11 @@ export class InstagramMetricsAdapter implements MetricsAdapter {
       NETWORK,
       await this.http.request({
         network: NETWORK,
-        url: `${this.base}/me`,
-        query: { fields: 'user_id,followers_count', access_token: input.credentials.accessToken },
+        url: `${this.base}/${encodeURIComponent(input.credentials.profileExternalId)}`,
+        query: { fields: 'followers_count', access_token: input.credentials.accessToken },
       }),
       this.now(),
     );
-    // O exemplo oficial devolve `data: [{...}]`; aceita também o objeto direto (como no login).
-    const user = asRecord(readArray(body, 'data')[0]) ?? body;
-    return { followers: toCount(readNumber(user, 'followers_count')) };
+    return { followers: toCount(readNumber(body, 'followers_count')) };
   }
 }

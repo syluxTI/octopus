@@ -37,13 +37,13 @@ import {
 } from './publish-common.js';
 
 /**
- * PUBLICAÇÃO NO INSTAGRAM (Reels) — docs/integracoes.md §1.2 a §1.5, fluxo "Instagram Login"
- * (host `graph.instagram.com`, decisão D12).
+ * PUBLICAÇÃO NO INSTAGRAM (Reels) — docs/integracoes.md §1.2 a §1.5, fluxo "Unified Login"
+ * (host `graph.facebook.com`, decisão D12).
  *
  * PASSOS (campo `step` do estado)
  *   (sem estado)  POST /<IG_ID>/media com `media_type=REELS` e `video_url` → contêiner. O Instagram BUSCA o vídeo
  *                 pelo endereço: exige `media.getPublicUrl` (armazenamento S3). O upload retomável por bytes não é
- *                 usado: a doc não confirma que funcione com token do Instagram Login (§6, ponto 2).
+ *                 usado (o Unified Login o aceita, §1.1, mas o Octopus publica por endereço).
  *   processing    contêiner criado; GET /<CONTÊINER>?fields=status_code,status até `FINISHED` (devolve `pending`).
  *   publishing    gravado ANTES de POST /<IG_ID>/media_publish. Se a resposta se perder, a chamada seguinte
  *                 confere o contêiner: `PUBLISHED` = o post existe (o id é localizado na lista de mídias do
@@ -56,13 +56,12 @@ import {
  *
  * LOCALIZAR O POST DEPOIS DE UMA RESPOSTA PERDIDA: o contêiner não informa o id da mídia publicada. O adaptador
  * lista `GET /<IG_ID>/media?fields=id,permalink,timestamp&since=<pedido>` e fica com a mídia mais antiga criada
- * a partir do pedido de publicação. `caption` e `media_product_type` não servem de critério: a referência os dá
- * como exclusivos do login via Facebook.
+ * a partir do pedido de publicação. `caption` e `media_product_type` não entram no critério.
  */
 export const INSTAGRAM_PUBLISH_ADAPTER = 'instagram-reels';
 
 const NETWORK = 'INSTAGRAM' as const;
-const DEFAULT_GRAPH_BASE_URL = 'https://graph.instagram.com';
+const DEFAULT_GRAPH_BASE_URL = 'https://graph.facebook.com';
 /** Validade do endereço temporário entregue ao Instagram para baixar o vídeo. */
 const VIDEO_URL_TTL_SECONDS = 60 * 60;
 /** Primeira conferência do contêiner; depois, uma por minuto (recomendação oficial, §1.2). */

@@ -46,7 +46,8 @@ import { idSchema, isoDateTimeSchema } from '../fields.js';
  * `rede` vai em minúsculas, como na URL. `bloco` só aparece quando o retorno foi validado (com `state` inválido ou
  * vencido não há bloco a informar). Códigos possíveis em `codigo`: OAUTH_STATE_INVALID (retorno inválido, vencido
  * ou de outro navegador), OAUTH_DENIED (o usuário negou o acesso na rede), NETWORK_ALREADY_CONNECTED,
- * ACCOUNT_IN_ANOTHER_BLOCK, CONFLICT (reconexão com outra conta), PROVIDER_NOT_CONFIGURED, NOT_FOUND (bloco ou
+ * ACCOUNT_IN_ANOTHER_BLOCK, CONFLICT (reconexão com outra conta), SINGLE_ACCOUNT_REQUIRED (Instagram: o login liberou
+ * nenhuma ou mais de uma conta nova), PROVIDER_NOT_CONFIGURED, NOT_FOUND (bloco ou
  * conexão apagados durante o login), CONNECTION_EXPIRED (a rede recusou a autorização recém-concedida: basta
  * tentar de novo) e PROVIDER_ERROR (a rede respondeu com erro).
  * O Octopus nunca vê nem guarda a senha do usuário na rede.

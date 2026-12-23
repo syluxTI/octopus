@@ -28,6 +28,7 @@ const NO_CREDENTIALS = {
   META_APP_SECRET: '',
   INSTAGRAM_APP_ID: '',
   INSTAGRAM_APP_SECRET: '',
+  INSTAGRAM_LOGIN_CONFIG_ID: '',
   TIKTOK_CLIENT_KEY: '',
   TIKTOK_CLIENT_SECRET: '',
   GOOGLE_CLIENT_ID: '',
@@ -93,6 +94,7 @@ describe('OAuthProvidersRegistry', () => {
       META_APP_SECRET: 'segredo-meta',
       INSTAGRAM_APP_ID: 'ig-app-1',
       INSTAGRAM_APP_SECRET: 'segredo-ig',
+      INSTAGRAM_LOGIN_CONFIG_ID: 'ig-config-1',
       TIKTOK_CLIENT_KEY: 'tt-key-1',
       TIKTOK_CLIENT_SECRET: 'segredo-tt',
       GOOGLE_CLIENT_ID: 'google-client-1',
@@ -184,6 +186,18 @@ describe('OAuthProvidersRegistry', () => {
       ]);
       expect(authorizeUrl(providers, 'YOUTUBE')).toContain('client_id=cliente-env');
       expect(providers.isConfigured('INSTAGRAM')).toBe(false);
+    });
+
+    it('Instagram: trocar a configuração de login refaz o provedor', () => {
+      const { providers, settings } = build({});
+      const save = (configId: string) =>
+        settings.setPanel([panelEntry('INSTAGRAM', { clientId: 'app', secret: 'segredo', configId })]);
+      const url = () =>
+        providers.get('INSTAGRAM').buildAuthorizeUrl({ state: 's', redirectUri: 'https://octopus.teste/cb' });
+      save('cfg-1');
+      expect(url()).toContain('config_id=cfg-1');
+      save('cfg-2');
+      expect(url()).toContain('config_id=cfg-2');
     });
 
     it('só refaz o provedor da rede cujo aplicativo mudou; trocar o segredo também refaz', () => {

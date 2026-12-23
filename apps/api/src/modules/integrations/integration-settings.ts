@@ -1,4 +1,10 @@
-import { type AiModelSource, type IntegrationSource, NETWORKS, type Network } from '@octopus/shared';
+import {
+  type AiModelSource,
+  type IntegrationSource,
+  NETWORKS,
+  type Network,
+  usesLoginConfig,
+} from '@octopus/shared';
 import type { Env } from '../../config/env.js';
 
 /**
@@ -21,6 +27,7 @@ export type IntegrationEnv = Pick<
   | 'META_APP_SECRET'
   | 'INSTAGRAM_APP_ID'
   | 'INSTAGRAM_APP_SECRET'
+  | 'INSTAGRAM_LOGIN_CONFIG_ID'
   | 'TIKTOK_CLIENT_KEY'
   | 'TIKTOK_CLIENT_SECRET'
   | 'GOOGLE_CLIENT_ID'
@@ -42,10 +49,12 @@ export interface NetworkAppSettings {
   clientId: string | null;
   /** Segredo EM CLARO: só existe em memória, para montar o provedor. Nunca em resposta, log ou auditoria. */
   clientSecret: string | null;
+  /** Configuração de login (`config_id`), só nas redes de `usesLoginConfig`; nas demais, null. */
+  configId: string | null;
   source: IntegrationSource;
   /** O ambiente também define este aplicativo (identificador e segredo). */
   envFallback: boolean;
-  /** Identificador e segredo presentes. */
+  /** Identificador e segredo presentes (e a configuração de login, na rede que a usa). */
   configured: boolean;
   /** Preenchido quando a origem é o painel. */
   panel: PanelStamp | null;
@@ -80,22 +89,42 @@ export interface PanelEntry {
   clientId: string | null;
   secret: string | null;
   model: string | null;
+  configId: string | null;
   updatedAt: Date;
   updatedById: string | null;
 }
 
-const ENV_APPS: Record<Network, (env: IntegrationEnv) => { clientId?: string; clientSecret?: string }> = {
+interface EnvApp {
+  clientId?: string;
+  clientSecret?: string;
+  configId?: string;
+}
+
+const ENV_APPS: Record<Network, (env: IntegrationEnv) => EnvApp> = {
   FACEBOOK: (env) => ({ clientId: env.META_APP_ID, clientSecret: env.META_APP_SECRET }),
-  INSTAGRAM: (env) => ({ clientId: env.INSTAGRAM_APP_ID, clientSecret: env.INSTAGRAM_APP_SECRET }),
+  INSTAGRAM: (env) => ({
+    clientId: env.INSTAGRAM_APP_ID,
+    clientSecret: env.INSTAGRAM_APP_SECRET,
+    configId: env.INSTAGRAM_LOGIN_CONFIG_ID,
+  }),
   TIKTOK: (env) => ({ clientId: env.TIKTOK_CLIENT_KEY, clientSecret: env.TIKTOK_CLIENT_SECRET }),
   YOUTUBE: (env) => ({ clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }),
 };
 
 /** Modelo gravado no painel (`options.model`), ou null. */
 export function readPanelModel(options: unknown): string | null {
+  return readTextOption(options, 'model');
+}
+
+/** Configuração de login gravada no painel (`options.configId`), ou null. */
+export function readPanelConfigId(options: unknown): string | null {
+  return readTextOption(options, 'configId');
+}
+
+function readTextOption(options: unknown, name: string): string | null {
   if (!options || typeof options !== 'object' || Array.isArray(options)) return null;
-  const model = (options as Record<string, unknown>)['model'];
-  return typeof model === 'string' && model.trim() !== '' ? model.trim() : null;
+  const value = (options as Record<string, unknown>)[name];
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
 function resolveNetwork(
@@ -104,13 +133,15 @@ function resolveNetwork(
   entry: PanelEntry | undefined,
 ): NetworkAppSettings {
   const fromEnv = ENV_APPS[network](env);
-  // Aplicativo pela metade (só o identificador ou só o segredo) não configura a rede, venha de onde vier.
-  const envFallback = Boolean(fromEnv.clientId && fromEnv.clientSecret);
-  if (entry?.clientId && entry.secret) {
+  const needsConfig = usesLoginConfig(network);
+  // Aplicativo pela metade (falta identificador, segredo ou configuração) não configura a rede, venha de onde vier.
+  const envFallback = Boolean(fromEnv.clientId && fromEnv.clientSecret && (!needsConfig || fromEnv.configId));
+  if (entry?.clientId && entry.secret && (!needsConfig || entry.configId)) {
     return {
       network,
       clientId: entry.clientId,
       clientSecret: entry.secret,
+      configId: needsConfig ? entry.configId : null,
       source: 'PANEL',
       envFallback,
       configured: true,
@@ -122,6 +153,7 @@ function resolveNetwork(
       network,
       clientId: fromEnv.clientId ?? null,
       clientSecret: fromEnv.clientSecret ?? null,
+      configId: fromEnv.configId ?? null,
       source: 'ENV',
       envFallback,
       configured: true,
@@ -132,6 +164,7 @@ function resolveNetwork(
     network,
     clientId: null,
     clientSecret: null,
+    configId: null,
     source: 'NONE',
     envFallback,
     configured: false,

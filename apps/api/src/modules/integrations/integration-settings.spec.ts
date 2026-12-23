@@ -26,6 +26,7 @@ const NO_CREDENTIALS = {
   META_APP_SECRET: '',
   INSTAGRAM_APP_ID: '',
   INSTAGRAM_APP_SECRET: '',
+  INSTAGRAM_LOGIN_CONFIG_ID: '',
   TIKTOK_CLIENT_KEY: '',
   TIKTOK_CLIENT_SECRET: '',
   GOOGLE_CLIENT_ID: '',
@@ -136,6 +137,7 @@ describe('resolveIntegrations (painel → ambiente → nada)', () => {
         network,
         clientId: null,
         clientSecret: null,
+        configId: null,
         source: 'NONE',
         envFallback: false,
         configured: false,
@@ -159,6 +161,7 @@ describe('resolveIntegrations (painel → ambiente → nada)', () => {
         META_APP_SECRET: 'meta-segredo',
         INSTAGRAM_APP_ID: 'ig-app',
         INSTAGRAM_APP_SECRET: 'ig-segredo',
+        INSTAGRAM_LOGIN_CONFIG_ID: 'ig-config',
         TIKTOK_CLIENT_KEY: 'tt-chave',
         TIKTOK_CLIENT_SECRET: 'tt-segredo',
         GOOGLE_CLIENT_ID: 'google-cliente',
@@ -212,6 +215,7 @@ describe('resolveIntegrations (painel → ambiente → nada)', () => {
       network: 'YOUTUBE',
       clientId: 'cliente-painel',
       clientSecret: 'segredo-painel',
+      configId: null,
       source: 'PANEL',
       envFallback: true,
       configured: true,
@@ -227,6 +231,27 @@ describe('resolveIntegrations (painel → ambiente → nada)', () => {
     });
   });
 
+  it('Instagram só fica configurado com a configuração de login, no ambiente e no painel', () => {
+    const half = { INSTAGRAM_APP_ID: 'app', INSTAGRAM_APP_SECRET: 'segredo' };
+    const panel = { clientId: 'app-painel', secret: 'segredo-painel' };
+    const instagram = (overrides: Record<string, string>, configId?: string) =>
+      resolveIntegrations(
+        env(overrides),
+        [panelEntry('INSTAGRAM', { ...panel, ...(configId ? { configId } : {}) })],
+        DEFAULT_AI_MODEL,
+      ).networks.INSTAGRAM;
+    expect(instagram(half)).toMatchObject({ source: 'NONE', configured: false, envFallback: false });
+    expect(instagram({ ...half, INSTAGRAM_LOGIN_CONFIG_ID: 'cfg-env' })).toMatchObject({
+      source: 'ENV',
+      configId: 'cfg-env',
+    });
+    expect(instagram(half, 'cfg-painel')).toMatchObject({
+      source: 'PANEL',
+      configId: 'cfg-painel',
+      configured: true,
+    });
+  });
+
   it('aplicativo pela metade não configura a rede, venha do ambiente ou do painel', () => {
     const state = resolveIntegrations(
       env({ META_APP_ID: 'só-o-id', TIKTOK_CLIENT_SECRET: 'só-o-segredo' }),
@@ -237,6 +262,7 @@ describe('resolveIntegrations (painel → ambiente → nada)', () => {
       expect(state.networks[network]).toMatchObject({
         clientId: null,
         clientSecret: null,
+        configId: null,
         source: 'NONE',
         envFallback: false,
         configured: false,
@@ -366,7 +392,11 @@ describe('DbIntegrationSettings (retrato em memória)', () => {
     const lostKey = otherCipher.encrypt('chave-perdida-do-painel');
     table.rows = [
       row('FACEBOOK', { clientId: 'app-painel', secretEnc: lostSecret }),
-      row('INSTAGRAM', { clientId: 'ig-painel', secretEnc: 'isto-nao-e-um-envelope' }),
+      row('INSTAGRAM', {
+        options: { configId: 'cfg' },
+        clientId: 'ig-painel',
+        secretEnc: 'isto-nao-e-um-envelope',
+      }),
       row('AI', { secretEnc: lostKey, options: { model: 'claude-haiku-5-5' } }),
     ];
 
@@ -497,7 +527,13 @@ describe('DbIntegrationSettings (retrato em memória)', () => {
     redis.publishError = new Error('Connection is closed.');
     await settings.onModuleInit();
     try {
-      table.rows = [row('INSTAGRAM', { clientId: 'ig-app', secretEnc: cipher.encrypt('segredo') })];
+      table.rows = [
+        row('INSTAGRAM', {
+          options: { configId: 'cfg' },
+          clientId: 'ig-app',
+          secretEnc: cipher.encrypt('segredo'),
+        }),
+      ];
       const snapshot = await settings.notifyChanged();
       expect(snapshot.networks.INSTAGRAM.source).toBe('PANEL');
     } finally {

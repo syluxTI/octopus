@@ -13,8 +13,8 @@ import {
 import { buildComment, isOwnAuthor, metaNextCursor, parseNetworkDate } from './comments-common.js';
 
 /**
- * COMENTÁRIOS DO INSTAGRAM (API com Instagram Login, host `graph.instagram.com`) — docs/integracoes.md §1.7.
- * Permissões: `instagram_business_basic` e `instagram_business_manage_comments`.
+ * COMENTÁRIOS DO INSTAGRAM (API com Unified Login, host `graph.facebook.com`) — docs/integracoes.md §1.7.
+ * Permissões: `instagram_basic` e `instagram_manage_comments`.
  *
  * LER        GET  /<IG_MEDIA_ID>/comments?fields=id,text,timestamp,username,from&limit=50[&after=<cursor>]
  *            Só comentários de primeiro nível, dos mais recentes para os mais antigos, até 50 por consulta.
@@ -28,7 +28,7 @@ import { buildComment, isOwnAuthor, metaNextCursor, parseNetworkDate } from './c
  * `paging.next` a leitura termina. A conferir com uma conta real na homologação.
  */
 const NETWORK = 'INSTAGRAM' as const;
-const DEFAULT_GRAPH_BASE_URL = 'https://graph.instagram.com';
+const DEFAULT_GRAPH_BASE_URL = 'https://graph.facebook.com';
 const COMMENT_FIELDS = 'id,text,timestamp,username,from';
 const REPLY_FIELDS = 'id,text,username,from';
 export const INSTAGRAM_COMMENTS_PAGE_SIZE = 50;

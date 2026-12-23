@@ -29,6 +29,7 @@ const NO_CREDENTIALS = {
   META_APP_SECRET: '',
   INSTAGRAM_APP_ID: '',
   INSTAGRAM_APP_SECRET: '',
+  INSTAGRAM_LOGIN_CONFIG_ID: '',
   TIKTOK_CLIENT_KEY: '',
   TIKTOK_CLIENT_SECRET: '',
   GOOGLE_CLIENT_ID: '',
@@ -39,6 +40,7 @@ const ALL_CREDENTIALS = {
   META_APP_SECRET: 'segredo-meta',
   INSTAGRAM_APP_ID: 'ig-app-1',
   INSTAGRAM_APP_SECRET: 'segredo-ig',
+  INSTAGRAM_LOGIN_CONFIG_ID: 'ig-config-1',
   TIKTOK_CLIENT_KEY: 'tt-key-1',
   TIKTOK_CLIENT_SECRET: 'segredo-tt',
   GOOGLE_CLIENT_ID: 'google-client-1',
@@ -124,6 +126,7 @@ describe('PublishAdaptersRegistry', () => {
     const adapters = registry({
       META_APP_ID: 'meta-app-1',
       INSTAGRAM_APP_SECRET: 'segredo-ig',
+      INSTAGRAM_LOGIN_CONFIG_ID: 'ig-config-1',
       TIKTOK_CLIENT_SECRET: 'segredo-tt',
       GOOGLE_CLIENT_ID: 'google-client-1',
     });
@@ -163,7 +166,7 @@ describe('PublishAdaptersRegistry', () => {
 
     expect(await session.call(adapters.get('INSTAGRAM_REELS'))).toMatchObject({ status: 'pending' });
     expect(fake.calls).toHaveLength(1);
-    expect(fake.calls[0]!.url.toString()).toMatch(/^https:\/\/graph\.instagram\.com\/v27\.0\/[^/]+\/media$/);
+    expect(fake.calls[0]!.url.toString()).toMatch(/^https:\/\/graph\.facebook\.com\/v27\.0\/[^/]+\/media$/);
     expect(fake.calls[0]!.headers.get('authorization')).toBe(`Bearer ${TEST_TOKEN}`);
   });
 
@@ -212,7 +215,9 @@ describe('PublishAdaptersRegistry', () => {
       const { adapters, settings } = build({ TIKTOK_CLIENT_KEY: 'chave', TIKTOK_CLIENT_SECRET: 'segredo' });
       const tiktok = adapters.get('TIKTOK_VIDEO');
 
-      settings.setPanel([panelEntry('INSTAGRAM', { clientId: 'ig-app', secret: 'segredo' })]);
+      settings.setPanel([
+        panelEntry('INSTAGRAM', { clientId: 'ig-app', secret: 'segredo', configId: 'cfg' }),
+      ]);
       expect(adapters.get('INSTAGRAM_REELS')).toBeInstanceOf(InstagramPublishAdapter);
       expect(adapters.get('TIKTOK_VIDEO')).toBe(tiktok);
 
@@ -224,7 +229,9 @@ describe('PublishAdaptersRegistry', () => {
     it('com a simulação ligada, o que o painel grava não é usado', () => {
       const { adapters, settings } = build({ PROVIDERS_SIMULATION: 'true' });
       const before = adapters.get('INSTAGRAM_REELS');
-      settings.setPanel([panelEntry('INSTAGRAM', { clientId: 'ig-app', secret: 'segredo' })]);
+      settings.setPanel([
+        panelEntry('INSTAGRAM', { clientId: 'ig-app', secret: 'segredo', configId: 'cfg' }),
+      ]);
       expect(adapters.get('INSTAGRAM_REELS')).toBe(before);
       for (const destination of DESTINATIONS) {
         expect(adapters.get(destination)).toBeInstanceOf(SimulationPublishAdapter);

@@ -52,6 +52,7 @@ import {
   type OAuthProvider,
   OAuthProviders,
   type ProviderAccount,
+  type AccountHints,
   ProviderError,
   type ProviderProfile,
   type TokenSet,
@@ -163,6 +164,8 @@ interface ProviderCalls {
   exchangeCode: Parameters<OAuthProvider['exchangeCode']>[0][];
   refresh: Parameters<OAuthProvider['refresh']>[0][];
   fetchAccount: string[];
+  /** O segundo argumento de cada `fetchAccount` (contas que o sistema já conhece). */
+  accountHints: (AccountHints | undefined)[];
   listPages: string[];
   checkProfileToken: { token: string; profileExternalId: string }[];
   revoke: { accessToken: string; refreshToken: string | null }[];
@@ -173,6 +176,7 @@ const emptyCalls = (): ProviderCalls => ({
   exchangeCode: [],
   refresh: [],
   fetchAccount: [],
+  accountHints: [],
   listPages: [],
   checkProfileToken: [],
   revoke: [],
@@ -267,8 +271,9 @@ export class FakeOAuthProvider implements OAuthProvider {
     return { ...fresh, refreshToken };
   }
 
-  fetchAccount(accessToken: string): Promise<ProviderAccount> {
+  fetchAccount(accessToken: string, hints?: AccountHints): Promise<ProviderAccount> {
     this.calls.fetchAccount.push(accessToken);
+    this.calls.accountHints.push(hints);
     this.maybeFail('fetchAccount');
     return Promise.resolve({
       ...this.account,

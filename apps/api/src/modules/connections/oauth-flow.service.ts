@@ -24,6 +24,7 @@ import {
   type ProviderProfile,
   type TokenSet,
 } from '../../providers/provider.types.js';
+import { ACCOUNT_MISMATCH_CODE, SINGLE_ACCOUNT_REQUIRED_CODE } from '../../providers/oauth/oauth-common.js';
 import { AuditService } from '../audit/audit.service.js';
 import { SessionService } from '../auth/session.service.js';
 import { ConnectionStateService } from './connection-state.service.js';
@@ -334,7 +335,12 @@ export class OAuthFlowService {
     if (typeof tokens.accessToken !== 'string' || tokens.accessToken.length === 0) {
       throw new ProviderError('UNKNOWN', 'A rede não devolveu um token de acesso.');
     }
-    const remote = await provider.fetchAccount(tokens.accessToken);
+    const remote = await provider.fetchAccount(
+      tokens.accessToken,
+      existing
+        ? { expectedExternalId: existing.externalId }
+        : { connectedExternalIds: await this.connectedExternalIds(workspaceId, network) },
+    );
     if (!remote.externalId)
       throw new ProviderError('UNKNOWN', 'A rede não devolveu o identificador da conta.');
     if (network !== 'FACEBOOK' && remote.profiles.length === 0) {
@@ -383,6 +389,15 @@ export class OAuthFlowService {
       }
     }
     await this.state.notify(workspaceId, blockId, network);
+  }
+
+  /** Contas da rede já ligadas a blocos desta área (um login do Instagram pode liberar várias de uma vez). */
+  private async connectedExternalIds(workspaceId: string, network: Network): Promise<string[]> {
+    const rows = await this.prisma.socialAccount.findMany({
+      where: { workspaceId, network },
+      select: { externalId: true },
+    });
+    return rows.map((row) => row.externalId);
   }
 
   private async assertNetworkFree(workspaceId: string, blockId: string, network: Network): Promise<void> {
@@ -600,6 +615,10 @@ function accountInAnotherBlock(network: Network): AppException {
 /** Código que vai na URL de retorno. Só o código: a mensagem fica no log e na auditoria. */
 function toReturnCode(error: unknown): ErrorCode {
   if (error instanceof AppException) return error.code;
-  if (error instanceof ProviderError) return error.kind === 'AUTH' ? 'CONNECTION_EXPIRED' : 'PROVIDER_ERROR';
+  if (error instanceof ProviderError) {
+    if (error.code === ACCOUNT_MISMATCH_CODE) return 'CONFLICT';
+    if (error.code === SINGLE_ACCOUNT_REQUIRED_CODE) return 'SINGLE_ACCOUNT_REQUIRED';
+    return error.kind === 'AUTH' ? 'CONNECTION_EXPIRED' : 'PROVIDER_ERROR';
+  }
   return 'INTERNAL_ERROR';
 }

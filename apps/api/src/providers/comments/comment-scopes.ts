@@ -3,7 +3,7 @@ import { COMMENT_NETWORKS, type CommentNetwork, type Network, supportsComments }
 /**
  * PERMISSÕES DE COMENTÁRIOS por rede, conferidas contra as que a conta concedeu no login (`SocialAccount.scopes`).
  *
- *   Instagram  `instagram_business_manage_comments`  (ler e responder — docs/integracoes.md §1.7)
+ *   Instagram  `instagram_manage_comments`  (ler e responder — docs/integracoes.md §1.7)
  *   Facebook   `pages_read_user_content` (ler) e `pages_manage_engagement` (responder como Página — §2.1, §2.7)
  *   YouTube    `https://www.googleapis.com/auth/youtube.force-ssl` (`commentThreads.list` e `comments.insert` — §4.7)
  *
@@ -11,7 +11,7 @@ import { COMMENT_NETWORKS, type CommentNetwork, type Network, supportsComments }
  * conta como "sem permissão" até reconectar. Lista vazia = permissões desconhecidas = SEM permissão.
  */
 export const COMMENT_SCOPES: Record<CommentNetwork, readonly string[]> = {
-  INSTAGRAM: ['instagram_business_manage_comments'],
+  INSTAGRAM: ['instagram_manage_comments'],
   FACEBOOK: ['pages_read_user_content', 'pages_manage_engagement'],
   YOUTUBE: ['https://www.googleapis.com/auth/youtube.force-ssl'],
 };

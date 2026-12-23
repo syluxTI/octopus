@@ -10,6 +10,7 @@ import {
   IntegrationSettings,
   type IntegrationState,
   type PanelEntry,
+  readPanelConfigId,
   readPanelModel,
   resolveIntegrations,
 } from './integration-settings.js';
@@ -148,6 +149,7 @@ export class DbIntegrationSettings extends IntegrationSettings implements OnModu
       clientId: row.clientId,
       secret: this.decrypt(row.key, row.secretEnc),
       model: readPanelModel(row.options),
+      configId: readPanelConfigId(row.options),
       updatedAt: row.updatedAt,
       updatedById: row.updatedById,
     }));

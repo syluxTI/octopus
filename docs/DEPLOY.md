@@ -195,7 +195,7 @@ gravou). Por isso eles ficam em *Shared Variables* do projeto, e o arquivo só a
 tela, em **Configurações → Integrações** (4.7): aplicativo do Facebook, do Instagram, do TikTok, cliente OAuth do
 Google (YouTube) e chave da Anthropic. Elas ficam cifradas no banco com `TOKEN_ENCRYPTION_KEYS`, não voltam a ser
 exibidas e passam a valer na API e no worker em segundos, sem nova publicação. As variáveis `META_APP_ID`,
-`META_APP_SECRET`, `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`,
+`META_APP_SECRET`, `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_LOGIN_CONFIG_ID`, `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`,
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ANTHROPIC_API_KEY` e `AI_MODEL` continuam aceitas como reserva (o que
 for gravado pela tela tem precedência); para usá-las, crie-as como variáveis compartilhadas e aponte-as no
 `.railway/railway.ts`, como indica o comentário do arquivo.
@@ -394,7 +394,7 @@ definir no Railway. Variáveis sem valor usam o padrão.
 | `PROVIDERS_SIMULATION` | Imita as redes. **Proibida em produção** (seção 8) | `false` | `false` |
 | `META_APP_ID`, `META_APP_SECRET` | Aplicativo da Meta (Facebook) | reserva: o normal é gravar em Configurações → Integrações | — |
 | `META_GRAPH_VERSION` | Versão da Graph API | opcional | `v27.0` |
-| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | Login do Instagram | reserva (idem) | — |
+| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_LOGIN_CONFIG_ID` | Login do Instagram: ID e chave do aplicativo da Meta e ID da configuração de login | reserva (idem) | — |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | TikTok | reserva (idem) | — |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | YouTube | reserva (idem) | — |
 
@@ -523,7 +523,7 @@ mostra o endereço pronto de cada rede, com um botão para copiar:
 | Rede | Endereço de retorno | Onde cadastrar (detalhes em `docs/integracoes.md`) |
 |---|---|---|
 | Facebook | `https://<domínio>/api/v1/oauth/facebook/callback` | Aplicativo da Meta, Facebook Login — §2.1 |
-| Instagram | `https://<domínio>/api/v1/oauth/instagram/callback` | Aplicativo da Meta, login do Instagram — §1.1 |
+| Instagram | `https://<domínio>/api/v1/oauth/instagram/callback` | Aplicativo da Meta, API do Instagram com login unificado — §1.1 |
 | TikTok | `https://<domínio>/api/v1/oauth/tiktok/callback` | TikTok for Developers, Login Kit — §3.1 |
 | YouTube | `https://<domínio>/api/v1/oauth/youtube/callback` | Google Cloud, cliente OAuth "aplicação web" — §4.1 |
 
@@ -534,7 +534,7 @@ público. A assinatura de cada aviso é conferida com o segredo do aplicativo gr
 **Páginas públicas para os formulários das plataformas:** `https://<domínio>/privacidade`,
 `https://<domínio>/termos` e `https://<domínio>/exclusao-de-dados`.
 
-**Permissões de comentários** a pedir nos aplicativos: `instagram_business_manage_comments` (Instagram),
+**Permissões de comentários** a pedir nos aplicativos: `instagram_manage_comments` (Instagram),
 `pages_read_user_content` (Facebook) e `https://www.googleapis.com/auth/youtube.force-ssl` (YouTube). Contas
 conectadas antes disso precisam reconectar para usar a aba Comentários.
 

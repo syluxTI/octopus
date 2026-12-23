@@ -27,10 +27,8 @@ const rejection = async (promise: Promise<unknown>): Promise<ProviderError> => {
 
 describe('permissões de comentários', () => {
   it('exige todas as permissões da rede; lista vazia ou rede sem comentários = sem permissão', () => {
-    expect(hasCommentScopes('INSTAGRAM', ['instagram_business_basic', ...COMMENT_SCOPES.INSTAGRAM])).toBe(
-      true,
-    );
-    expect(hasCommentScopes('INSTAGRAM', ['instagram_business_basic'])).toBe(false);
+    expect(hasCommentScopes('INSTAGRAM', ['instagram_basic', ...COMMENT_SCOPES.INSTAGRAM])).toBe(true);
+    expect(hasCommentScopes('INSTAGRAM', ['instagram_basic'])).toBe(false);
     expect(hasCommentScopes('FACEBOOK', ['pages_manage_engagement'])).toBe(false);
     expect(hasCommentScopes('FACEBOOK', ['pages_manage_engagement', 'pages_read_user_content'])).toBe(true);
     expect(hasCommentScopes('YOUTUBE', ['https://www.googleapis.com/auth/youtube.force-ssl'])).toBe(true);
@@ -67,7 +65,7 @@ describe('Instagram', () => {
             { id: 'c4', text: '', timestamp: '2026-12-20T12:00:00+0000', username: 'bia' },
             { id: 'c5', text: 'Sem autor', timestamp: '2026-12-20T13:00:00+0000' },
           ],
-          paging: { cursors: { after: 'CURSOR-2' }, next: 'https://graph.instagram.com/proxima' },
+          paging: { cursors: { after: 'CURSOR-2' }, next: 'https://graph.facebook.com/proxima' },
         },
       },
     ]);
@@ -100,7 +98,7 @@ describe('Instagram', () => {
       },
     ]);
     const call = calls[0]!;
-    expect(call.url.origin + call.url.pathname).toBe('https://graph.instagram.com/v27.0/midia-1/comments');
+    expect(call.url.origin + call.url.pathname).toBe('https://graph.facebook.com/v27.0/midia-1/comments');
     expect(Object.fromEntries(call.url.searchParams)).toEqual({
       fields: 'id,text,timestamp,username,from',
       limit: '50',

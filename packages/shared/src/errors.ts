@@ -38,6 +38,7 @@ export const ERROR_CODES = [
   'TOO_MANY_PAGES', // 422 — mais de 5 fanpages
   'PROVIDER_NOT_CONFIGURED', // 409 — rede sem credenciais de aplicativo configuradas (ou IA sem chave, no teste da chave)
   'OAUTH_STATE_INVALID', // 400 — retorno do login oficial inválido ou expirado
+  'SINGLE_ACCOUNT_REQUIRED', // 409 — o login do Instagram precisa liberar exatamente uma conta para o bloco
   'OAUTH_DENIED', // 400 — o usuário negou o acesso na rede
   'CONNECTION_EXPIRED', // 409 — conexão expirada: reconectar
   'PROVIDER_ERROR', // 502 — a rede respondeu com erro (message traz o motivo)

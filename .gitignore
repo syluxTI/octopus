@@ -44,3 +44,6 @@ Thumbs.db
 
 # arquivos locais
 CLAUDE.local.md
+
+# Credenciais baixadas dos painéis das redes (nunca vão para o repositório)
+client_secret*.json

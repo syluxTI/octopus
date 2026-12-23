@@ -30,6 +30,7 @@ function networkFixture(network: Network, overrides: Partial<NetworkIntegration>
     network,
     clientId: null,
     secretSet: false,
+    configId: null,
     source: 'NONE',
     envFallback: false,
     configured: false,
@@ -82,7 +83,7 @@ function integrationsFixture(overrides: Partial<IntegrationsResponse> = {}): Int
     simulation: false,
     networks: [
       panelNetwork('FACEBOOK', { envFallback: true, connectedAccounts: 3 }),
-      envNetwork('INSTAGRAM'),
+      envNetwork('INSTAGRAM', { configId: '777000111' }),
       networkFixture('TIKTOK'),
       panelNetwork('YOUTUBE', { clientId: 'cliente-google-1.apps.exemplo', updatedBy: null }),
     ],
@@ -221,11 +222,14 @@ describe('Configurações — Integrações: a tela (ADMIN)', () => {
     const instagram = card('Instagram');
     expect(instagram.getByText('Configurada no servidor')).toBeInTheDocument();
     expect(instagram.getByText(/A chave do Instagram vem do servidor.*a daqui passa a valer no lugar dela/)).toBeInTheDocument();
-    expect(instagram.getByLabelText(/^ID do app do Instagram/)).toHaveValue('5647382910');
-    expect(instagram.getByLabelText(/^Chave secreta do app do Instagram/)).toHaveAccessibleDescription(
+    expect(instagram.getByLabelText(/^ID do aplicativo \(App ID\)/)).toHaveValue('5647382910');
+    expect(instagram.getByLabelText(/^Chave secreta do aplicativo/)).toHaveAccessibleDescription(
       /Para gravar aqui, cole também a chave secreta/,
     );
     expect(clearButton('Instagram')).not.toBeInTheDocument();
+
+    expect(instagram.getByLabelText(/^ID da configuração de login/)).toHaveValue('777000111');
+    expect(facebook.queryByLabelText(/^ID da configuração de login/)).not.toBeInTheDocument();
 
     // Sem nada: campos vazios e o caminho das chaves já aberto.
     const tiktok = card('TikTok');
@@ -379,6 +383,25 @@ describe('Configurações — Integrações: gravar o aplicativo de uma rede', (
     await expectSecretGone(app, SECRET);
   });
 
+  it('Instagram: o ID da configuração de login é obrigatório e pode ser trocado sozinho', async () => {
+    const now = panelNetwork('INSTAGRAM', { configId: '777000111' });
+    expect(checkNetworkForm(now, '1029384756', '', '').errors.configId).toBe('Informe o ID da configuração de login');
+    expect(checkNetworkForm(now, '1029384756', '', '777000111')).toMatchObject({ configChanged: false, errors: {} });
+
+    const user = setupUser();
+    const data = integrationsFixture();
+    await openIntegrations({ data: { ...data, networks: data.networks.map((item) => (item.network === 'INSTAGRAM' ? now : item)) } });
+    const calls = capture('put', '/integrations/networks/INSTAGRAM', () => HttpResponse.json(now));
+    const field = card('Instagram').getByLabelText(/^ID da configuração de login/);
+    await user.clear(field);
+    expect(await card('Instagram').findByText('Informe o ID da configuração de login')).toBeInTheDocument();
+    expect(saveButton('Instagram')).toBeDisabled();
+    await user.type(field, '888');
+    await user.click(saveButton('Instagram'));
+    expect(await screen.findByText('Chaves do Instagram gravadas')).toBeInTheDocument();
+    expect(calls.map((call) => call.body)).toEqual([{ clientId: '1029384756', configId: '888' }]);
+  });
+
   it('trocar o identificador exige a chave secreta do novo aplicativo', async () => {
     const user = setupUser();
     await openIntegrations();
@@ -434,8 +457,8 @@ describe('Configurações — Integrações: gravar o aplicativo de uma rede', (
       });
     const calls = capture('put', '/integrations/networks/INSTAGRAM', () => reply());
     const instagram = card('Instagram');
-    const id = instagram.getByLabelText(/^ID do app do Instagram/);
-    const secret = instagram.getByLabelText(/^Chave secreta do app do Instagram/);
+    const id = instagram.getByLabelText(/^ID do aplicativo \(App ID\)/);
+    const secret = instagram.getByLabelText(/^Chave secreta do aplicativo/);
 
     await user.type(secret, SECRET);
     await user.click(saveButton('Instagram'));

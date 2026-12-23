@@ -175,9 +175,10 @@ export const envSchema = z
         .regex(/^v\d+\.\d+$/)
         .default('v27.0'),
     ),
-    /** O login do Instagram tem id e segredo próprios dentro do app da Meta. */
+    /** Login do Instagram (Unified Login): ID e chave do app da Meta mais a configuração de login (`config_id`). */
     INSTAGRAM_APP_ID: optional(z.string().trim().min(1)),
     INSTAGRAM_APP_SECRET: optional(z.string().trim().min(1)),
+    INSTAGRAM_LOGIN_CONFIG_ID: optional(z.string().trim().min(1)),
     TIKTOK_CLIENT_KEY: optional(z.string().trim().min(1)),
     TIKTOK_CLIENT_SECRET: optional(z.string().trim().min(1)),
     GOOGLE_CLIENT_ID: optional(z.string().trim().min(1)),

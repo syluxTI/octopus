@@ -109,6 +109,14 @@ export interface ProviderAccount {
   meta?: Record<string, unknown>;
 }
 
+/** O que o sistema já sabe ao buscar a conta, para as redes em que um login pode liberar várias (Instagram). */
+export interface AccountHints {
+  /** Reconexão e conferência: a conta que precisa vir. */
+  expectedExternalId?: string;
+  /** Conexão nova: contas desta rede já ligadas a blocos da área. */
+  connectedExternalIds?: readonly string[];
+}
+
 export interface OAuthProvider {
   readonly network: Network;
   /** A rede exige/aceita PKCE: o chamador gera o verificador e passa o desafio (S256). */
@@ -134,8 +142,7 @@ export interface OAuthProvider {
    * Renova o acesso. Devolve o conjunto completo vigente (algumas redes trocam também o refresh token).
    * Lança ProviderError AUTH quando não é mais possível renovar.
    * `accessTokenExpiresAt` é a validade guardada do token atual: quem chama informa sempre que souber. Serve às
-   * redes que só renovam token com uma idade mínima (Instagram: 24 h) — o provedor devolve o conjunto atual sem
-   * chamar a rede e sem erro.
+   * redes sem renovação (Instagram): o provedor devolve o conjunto atual enquanto ele vale, sem chamar a rede.
    */
   refresh(current: {
     accessToken: string;
@@ -144,7 +151,7 @@ export interface OAuthProvider {
   }): Promise<TokenSet>;
 
   /** Dados da conta e seus perfis. Também serve para conferir se a conexão continua válida. */
-  fetchAccount(accessToken: string): Promise<ProviderAccount>;
+  fetchAccount(accessToken: string, hints?: AccountHints): Promise<ProviderAccount>;
 
   /** Só Facebook: Páginas que a conta administra, cada uma com seu token. */
   listPages?(accessToken: string): Promise<ProviderProfile[]>;

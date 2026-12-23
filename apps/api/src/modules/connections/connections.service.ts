@@ -488,8 +488,9 @@ export class ConnectionsService {
     startedAt: Date,
     secrets: string[],
   ): Promise<ProviderAccount> {
+    const hints = { expectedExternalId: account.externalId };
     try {
-      return await provider.fetchAccount(await this.readAccessToken(account, secrets));
+      return await provider.fetchAccount(await this.readAccessToken(account, secrets), hints);
     } catch (error) {
       const canRenew = error instanceof ProviderError && error.kind === 'AUTH' && account.refreshTokenEnc;
       if (!canRenew) throw error;
@@ -498,7 +499,7 @@ export class ConnectionsService {
         source: 'check',
       });
       if (renewed.outcome !== 'refreshed' && renewed.outcome !== 'fresh') throw error;
-      return provider.fetchAccount(await this.readAccessToken(account, secrets));
+      return provider.fetchAccount(await this.readAccessToken(account, secrets), hints);
     }
   }
 

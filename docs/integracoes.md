@@ -92,6 +92,8 @@ Os nomes antigos de escopo do Instagram Login (`business_basic`, `business_conte
 
    Regras: o token precisa ter pelo menos 24 h de vida, não pode estar expirado e precisa ter `instagram_business_basic`. "Tokens that have not been refreshed in 60 days will expire and can no longer be refreshed." Token expirado exige novo login do usuário.
 
+> **Em uso no Octopus: fluxo B (Unified Login)**, desde 23/12/2026. O painel da Meta não oferece mais o fluxo A a aplicativos novos.
+
 **Fluxo B: Unified Login** ([get-started](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started), [authentication](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication), [permissions](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/permissions))
 
 1. O app precisa pertencer a um portfólio empresarial e ter o caso de uso "Manage messaging & content on Instagram". Criar uma configuração de login no painel; ela gera um `config_id`.
@@ -1093,6 +1095,15 @@ Achados nas páginas oficiais durante a implementação do login das redes (Onda
 - **Renovação** (LI, [refresh_access_token](https://developers.facebook.com/documentation/instagram-platform/reference/refresh_access_token)): resposta `{access_token, token_type:"bearer", expires_in}`; não informa permissões. NV: o erro devolvido para token com menos de 24 h — por isso o sistema nem chama a rede nesse caso (usa a validade guardada).
 - NV: formato do endereço público do perfil (o perfil fica sem link).
 - **Escopos pedidos:** `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_insights` (os de comentários ficam para a Onda 6).
+
+**Unified Login (23/12/2026), o fluxo em uso.** Os itens acima, do Instagram Login, ficam como referência.
+
+- **Configuração:** no caso de uso do Instagram do painel, "API com login unificado", criar a configuração de login e acrescentar `instagram_manage_insights` às permissões. O `config_id` é público e vai em Configurações → Integrações, com o ID e a chave do aplicativo da Meta. `scope` não acompanha `config_id`.
+- **Conta:** o token é de usuário do sistema; `/me` não é a conta do Instagram. As contas liberadas vêm de `GET /me/assigned_instagram_accounts?fields=id,username`, e o perfil e os seguidores de `GET /<IG_ID>?fields=id,username,name,profile_picture_url,followers_count`.
+- **Várias contas no mesmo login:** o bloco tem uma só. Reconexão e conferência usam a conta já conectada; conexão nova descarta as que já estão em outros blocos da área e, se sobrar mais de uma, recusa com `SINGLE_ACCOUNT_REQUIRED`.
+- **Renovação:** não há. O token não vence por padrão; se a configuração limitar a 60 dias, a conexão pede reconexão ao vencer.
+- **Escopos:** `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`, `instagram_manage_comments`. As concedidas são lidas de `debug_token` (§2.1); sem resposta, valem as esperadas.
+- NV, a conferir no primeiro login real: `state` e `redirect_uri` (não citados nas páginas do Unified Login; usados como no fluxo C), a resposta de `debug_token` para esse token, `expires_in` na troca do código, e se as contas liberadas em logins sucessivos do mesmo portfólio se acumulam na lista.
 
 ### 8.2 Facebook
 
