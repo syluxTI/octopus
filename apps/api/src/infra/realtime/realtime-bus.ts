@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type RealtimeEvent, realtimeEventSchema } from '@polvo/shared';
+import { type RealtimeEvent, realtimeEventSchema } from '@octopus/shared';
 import { REALTIME_CHANNEL_NAME } from '../redis/redis.keys.js';
 import { RedisService } from '../redis/redis.service.js';
 

@@ -17,7 +17,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       max: config.env.DATABASE_POOL_MAX,
       connectionTimeoutMillis: 5_000, // padrão do pg = 0 (espera para sempre)
       idleTimeoutMillis: 30_000,
-      application_name: 'polvo-api',
+      application_name: 'octopus-api',
     });
     super({ adapter });
   }

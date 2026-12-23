@@ -564,10 +564,10 @@ describe('adaptadores de publicação com fetch real (servidor local)', () => {
       expect(create.headers['content-type']).toContain('application/json');
       expect(JSON.parse(create.body.toString('utf8'))).toMatchObject({
         media_type: 'REELS',
-        video_url: 'https://arquivos.polvo.teste/videos/abc.mp4?assinatura=xyz',
+        video_url: 'https://arquivos.octopus.teste/videos/abc.mp4?assinatura=xyz',
         caption: 'Legenda do Reel',
       });
-      // O vídeo não passa pelo servidor do POLVO: a rede busca pelo endereço.
+      // O vídeo não passa pelo servidor do Octopus: a rede busca pelo endereço.
       expect(delivery.media.ranges).toEqual([]);
 
       expect(await delivery.call(adapter())).toEqual({

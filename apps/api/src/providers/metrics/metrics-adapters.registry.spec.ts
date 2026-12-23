@@ -1,4 +1,4 @@
-import { NETWORKS } from '@polvo/shared';
+import { NETWORKS } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { AppConfig } from '../../config/app-config.js';
 import { loadEnv } from '../../config/env.js';

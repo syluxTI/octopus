@@ -82,7 +82,7 @@ export class AnthropicAiClient extends AiClient {
     const apiKey = this.settings.ai.apiKey;
     // A chave vem só de `IntegrationSettings`. Sem ela NÃO se cria cliente: `new Anthropic()` sem chave
     // procuraria outras credenciais no ambiente da máquina (token, perfil de login), e a adaptação passaria a
-    // usar uma conta que ninguém configurou para o POLVO.
+    // usar uma conta que ninguém configurou para o Octopus.
     if (!apiKey) throw new Error('Cliente de IA usado sem chave configurada');
     if (this.cached?.apiKey !== apiKey) {
       this.cached = {

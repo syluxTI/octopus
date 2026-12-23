@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { NETWORKS, type Destination, type Network, type TargetStatus } from '@polvo/shared';
+import { NETWORKS, type Destination, type Network, type TargetStatus } from '@octopus/shared';
 import { AppConfig } from '../../config/app-config.js';
 import { AmqpService } from '../../infra/amqp/amqp.service.js';
 import { PUBLISH_QUEUE_BY_NETWORK } from '../../infra/amqp/topology.js';

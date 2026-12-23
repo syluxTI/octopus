@@ -4,7 +4,7 @@ import {
   dashboardTimeseriesSchema,
   dashboardTopVideosSchema,
   topVideosQuerySchema,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { createZodDto } from 'nestjs-zod';
 
 // Entradas

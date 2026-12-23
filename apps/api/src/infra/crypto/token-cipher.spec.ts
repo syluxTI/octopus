@@ -11,7 +11,7 @@ const K2 = `k2:${key()}`;
 function cipherWith(keys: string): TokenCipher {
   return new TokenCipher(
     new AppConfig(
-      loadEnv({ DATABASE_URL: 'postgresql://polvo:polvo@127.0.0.1:1/x', TOKEN_ENCRYPTION_KEYS: keys }),
+      loadEnv({ DATABASE_URL: 'postgresql://octopus:octopus@127.0.0.1:1/x', TOKEN_ENCRYPTION_KEYS: keys }),
     ),
   );
 }

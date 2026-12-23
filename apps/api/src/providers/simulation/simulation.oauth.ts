@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { NETWORK_LABELS, NETWORK_PROFILE_KIND, type Network } from '@polvo/shared';
+import { NETWORK_LABELS, NETWORK_PROFILE_KIND, type Network } from '@octopus/shared';
 import { FACEBOOK_OAUTH_SCOPES, FACEBOOK_PUBLISH_TASK } from '../oauth/facebook.oauth.js';
 import { INSTAGRAM_OAUTH_SCOPES } from '../oauth/instagram.oauth.js';
 import { type Clock, systemClock } from '../oauth/oauth-common.js';
@@ -27,7 +27,7 @@ import {
 
 /**
  * PROVEDOR DE SIMULAÇÃO DO LOGIN — imita as quatro redes quando `PROVIDERS_SIMULATION=true` (recusado em produção).
- * É o ÚNICO lugar do POLVO que finge uma rede; tudo que ele devolve termina em " (simulação)".
+ * É o ÚNICO lugar do Octopus que finge uma rede; tudo que ele devolve termina em " (simulação)".
  *
  *  - `buildAuthorizeUrl` devolve o próprio `redirectUri` com `code` e `state`: o navegador volta direto para o
  *    retorno do OAuth, sem tela de rede. Com `accountHint` o código leva à MESMA conta; sem ele, a uma conta nova
@@ -45,7 +45,7 @@ import {
  *      YouTube               refresh token fixo, sem prazo.
  *    Por não ter estado, a simulação não consegue recusar um refresh token do TikTok já substituído.
  *  - Facebook: a conta é uma pessoa, sem perfis; `listPages` devolve 7 Páginas, uma delas com `canPublish: false`.
- *  - Endereços públicos apontam para `simulacao.polvo.invalid` (domínio reservado que nunca resolve); sem fotos.
+ *  - Endereços públicos apontam para `simulacao.octopus.invalid` (domínio reservado que nunca resolve); sem fotos.
  *  - PKCE: se o login informar `codeChallenge`, a troca exige o `codeVerifier` correspondente (S256).
  *  - FALHAS PROVOCADAS: marcador `falha-<operação>-<tipo>` no identificador da conta (ver `simulation.codec.ts`).
  */
@@ -123,7 +123,7 @@ function pick<T>(items: readonly T[], index: number): T {
 }
 
 function simulatedUrl(network: Network, path: string): string {
-  return `https://simulacao.polvo.invalid/${network.toLowerCase()}/${encodeURIComponent(path)}`;
+  return `https://simulacao.octopus.invalid/${network.toLowerCase()}/${encodeURIComponent(path)}`;
 }
 
 export class SimulationOAuthProvider implements OAuthProvider {

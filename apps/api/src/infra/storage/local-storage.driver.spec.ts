@@ -102,7 +102,7 @@ describe('LocalStorageDriver (arquivos reais em pasta temporária)', () => {
   let driver: LocalStorageDriver;
 
   beforeAll(async () => {
-    root = await mkdtemp(path.join(os.tmpdir(), 'polvo-test-storage-'));
+    root = await mkdtemp(path.join(os.tmpdir(), 'octopus-test-storage-'));
     driver = new LocalStorageDriver(path.join(root, 'dados'));
   });
   afterAll(async () => {
@@ -372,7 +372,7 @@ describe('LocalStorageDriver (arquivos reais em pasta temporária)', () => {
 describe('StorageService', () => {
   let root: string;
   beforeAll(async () => {
-    root = await mkdtemp(path.join(os.tmpdir(), 'polvo-test-storage-svc-'));
+    root = await mkdtemp(path.join(os.tmpdir(), 'octopus-test-storage-svc-'));
     await mkdir(root, { recursive: true });
   });
   afterAll(async () => {
@@ -386,7 +386,7 @@ describe('StorageService', () => {
     const repoRoot = path.resolve(import.meta.dirname, '../../../../..');
     expect(existsSync(path.join(repoRoot, 'package-lock.json'))).toBe(true);
     expect(resolveLocalStorageDir('.storage')).toBe(path.join(repoRoot, '.storage'));
-    expect(resolveLocalStorageDir('/var/dados/polvo')).toBe(path.normalize('/var/dados/polvo')); // no Windows, com "\\"
+    expect(resolveLocalStorageDir('/var/dados/octopus')).toBe(path.normalize('/var/dados/octopus')); // no Windows, com "\\"
   });
 
   it('STORAGE_DRIVER=local: usa a pasta configurada e expõe a interface completa do driver', async () => {

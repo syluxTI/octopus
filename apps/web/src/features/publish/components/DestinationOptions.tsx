@@ -1,4 +1,4 @@
-import { YOUTUBE_PRIVACY_LABELS, YOUTUBE_PRIVACY_STATUSES, type Destination, type InstagramOptions, type YoutubeOptions } from '@polvo/shared';
+import { YOUTUBE_PRIVACY_LABELS, YOUTUBE_PRIVACY_STATUSES, type Destination, type InstagramOptions, type YoutubeOptions } from '@octopus/shared';
 import { Checkbox, Field, NetworkBadge, Select, Switch } from '@/design-system';
 
 export interface DestinationOptionsProps {

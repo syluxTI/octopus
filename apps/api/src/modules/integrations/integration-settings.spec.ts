@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { NETWORKS } from '@polvo/shared';
+import { NETWORKS } from '@octopus/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppConfig } from '../../config/app-config.js';
 import { loadEnv } from '../../config/env.js';
@@ -37,7 +37,7 @@ const NO_CREDENTIALS = {
 const configFor = (env: Record<string, string> = {}): AppConfig =>
   new AppConfig(
     loadEnv({
-      DATABASE_URL: 'postgresql://polvo:polvo@127.0.0.1:1/inexistente',
+      DATABASE_URL: 'postgresql://octopus:octopus@127.0.0.1:1/inexistente',
       TOKEN_ENCRYPTION_KEYS: KEYS,
       ...NO_CREDENTIALS,
       ...env,

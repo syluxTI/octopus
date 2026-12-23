@@ -4,7 +4,7 @@ import {
   type PublicationBatchResponse,
   type PublicationDetail,
   type UpdatePublicationRequest,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import {
   useMutation,
   useQuery,

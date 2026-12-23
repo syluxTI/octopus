@@ -4,7 +4,7 @@ import {
   type PublicationDetail,
   type PublicationTarget,
   type RealtimeEvent,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';

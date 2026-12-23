@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { NETWORK_LABELS, NETWORKS, type Network } from '@polvo/shared';
+import { NETWORK_LABELS, NETWORKS, type Network } from '@octopus/shared';
 import { AppException } from '../common/app-exception.js';
 import { AppConfig } from '../config/app-config.js';
 import { IntegrationSettings } from '../modules/integrations/integration-settings.js';

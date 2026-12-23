@@ -12,7 +12,7 @@ import {
   type ReadinessResponse,
   readinessResponseSchema,
   ROLE_GROUPS,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { Request, Response } from 'express';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import type { AuthContext } from '../../common/auth/auth.types.js';

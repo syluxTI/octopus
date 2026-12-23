@@ -1,4 +1,4 @@
-import { createPublicationsRequestSchema } from '@polvo/shared';
+import { createPublicationsRequestSchema } from '@octopus/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { publishBatchPath } from '@/app/paths';

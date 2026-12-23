@@ -1,4 +1,4 @@
-import { DASHBOARD_MAX_DAYS, type Block } from '@polvo/shared';
+import { DASHBOARD_MAX_DAYS, type Block } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { blocksFixture, BLOCK_AURORA, BLOCK_CENTRO, profileId } from '@/features/connections/fixtures';
 import {

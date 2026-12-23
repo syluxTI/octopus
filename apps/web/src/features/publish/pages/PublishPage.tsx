@@ -1,4 +1,4 @@
-import { idSchema, type Destination, type Profile } from '@polvo/shared';
+import { idSchema, type Destination, type Profile } from '@octopus/shared';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -49,7 +49,7 @@ function useNow(intervalMs = 15_000): [number, () => number] {
 
 /**
  * Enquanto a tela está aberta, um arquivo solto FORA da área de envio (ou nela, quando não está aceitando) não faz
- * nada. Sem isto o navegador abriria o arquivo no lugar do POLVO, e o rascunho se perderia.
+ * nada. Sem isto o navegador abriria o arquivo no lugar do Octopus, e o rascunho se perderia.
  */
 function useIgnoreStrayFileDrops(): void {
   useEffect(() => {

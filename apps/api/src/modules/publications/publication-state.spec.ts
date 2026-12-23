@@ -1,4 +1,4 @@
-import type { TargetStatus } from '@polvo/shared';
+import type { TargetStatus } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { derivePublicationState, type TargetStateInput } from './publication-state.js';
 

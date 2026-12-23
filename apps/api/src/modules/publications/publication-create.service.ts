@@ -12,7 +12,7 @@ import {
   PROFILE_KIND_DESTINATIONS,
   resolveTargetOptions,
   type TargetInput,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { Request } from 'express';
 import { AppException } from '../../common/app-exception.js';
 import type { AuthContext } from '../../common/auth/auth.types.js';

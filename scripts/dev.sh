@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ambiente de desenvolvimento do POLVO: PostgreSQL, Redis e RabbitMQ em Docker, migrations, bootstrap,
+# Ambiente de desenvolvimento do Octopus: PostgreSQL, Redis e RabbitMQ em Docker, migrations, bootstrap,
 # API+worker (um processo, modo watch) e o front (Vite).
 # Idempotente: reaproveita os contêineres polvo-dev-* se já existirem.
 #
@@ -13,6 +13,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# Nome antigo do sistema, mantido nos contêineres, volumes e credenciais: trocá-lo deixaria os dados locais para trás.
 DB=polvo-dev-db
 REDIS=polvo-dev-redis
 RABBIT=polvo-dev-rabbit
@@ -83,11 +84,11 @@ say "compilando o pacote compartilhado"
 npm run build:shared >/dev/null
 
 say "aplicando migrations"
-npm run db:migrate:deploy -w @polvo/api
+npm run db:migrate:deploy -w @octopus/api
 say "bootstrap (área de trabalho e administrador iniciais)"
 # O CLI roda a partir de dist/ (só compila se ainda não existir).
-[ -f apps/api/dist/cli/bootstrap.js ] || npm run build -w @polvo/api >/dev/null
-npm run bootstrap -w @polvo/api
+[ -f apps/api/dist/cli/bootstrap.js ] || npm run build -w @octopus/api >/dev/null
+npm run bootstrap -w @octopus/api
 
 if [ "${1:-}" = "--setup" ]; then say "preparado. Rode ./scripts/dev.sh para iniciar a API e o front."; exit 0; fi
 

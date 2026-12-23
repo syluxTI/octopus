@@ -5,7 +5,7 @@ import {
   type PublicationBatchResponse,
   type PublicationDetail,
   type PublicationTarget,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { countTargets } from './tracking';
 
 /** Dados de exemplo dos testes do acompanhamento, sempre no formato do contrato (contracts/publications.ts). */
@@ -113,11 +113,11 @@ export const T = {
   canceled: targetId(9),
 } as const;
 
-export const POST_URL = 'https://www.instagram.com/reel/C9polvo/';
+export const POST_URL = 'https://www.instagram.com/reel/C9octopus/';
 
 /** Motivo da espera como o worker grava em `errorMessage` de uma entrega em WAITING_LIMIT. */
 export const LIMIT_MESSAGE =
-  'O limite diário de 90 envios do POLVO ao YouTube foi atingido. A entrega volta para a fila sozinha em 02/12/2026 13:00.';
+  'O limite diário de 90 envios do Octopus ao YouTube foi atingido. A entrega volta para a fila sozinha em 02/12/2026 13:00.';
 /** Motivo que o worker grava quando o perfil foi desligado na aba Conexões antes do envio (errorKind PERMISSION). */
 export const DISABLED_MESSAGE =
   'O perfil Clínica Aurora foi desligado na aba Conexões antes do envio. Ligue o perfil e reenvie.';

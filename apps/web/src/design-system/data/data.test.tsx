@@ -4,7 +4,7 @@ import {
   PUBLICATION_STATUSES,
   TARGET_STATUSES,
   USER_STATUSES,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';

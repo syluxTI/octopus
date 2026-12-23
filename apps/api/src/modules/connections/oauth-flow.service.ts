@@ -7,7 +7,7 @@ import {
   type Network,
   networkParamSchema,
   OAUTH_RETURN_PATH,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { CookieOptions, Request, Response } from 'express';
 import { AppException } from '../../common/app-exception.js';
 import type { AuthContext } from '../../common/auth/auth.types.js';
@@ -173,7 +173,7 @@ export class OAuthFlowService {
 
   /** `__Secure-` exige Secure; não dá para usar `__Host-` porque o caminho é restrito ao retorno. */
   get flowCookieName(): string {
-    return this.config.env.COOKIE_SECURE ? '__Secure-polvo_oauth' : 'polvo_oauth';
+    return this.config.env.COOKIE_SECURE ? '__Secure-octopus_oauth' : 'octopus_oauth';
   }
 
   /**
@@ -340,7 +340,7 @@ export class OAuthFlowService {
     if (network !== 'FACEBOOK' && remote.profiles.length === 0) {
       throw new ProviderError(
         'PERMISSION',
-        `A conta do ${NETWORK_LABELS[network]} não tem um perfil em que o POLVO possa publicar.`,
+        `A conta do ${NETWORK_LABELS[network]} não tem um perfil em que o Octopus possa publicar.`,
       );
     }
 

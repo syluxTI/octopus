@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { RealtimeEvent } from '@polvo/shared';
+import type { RealtimeEvent } from '@octopus/shared';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RealtimeBus } from '../../src/infra/realtime/realtime-bus.js';

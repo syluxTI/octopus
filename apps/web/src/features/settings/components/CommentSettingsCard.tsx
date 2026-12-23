@@ -5,7 +5,7 @@ import {
   updateCommentSettingsRequestSchema,
   type CommentSettings,
   type UpdateCommentSettingsRequest,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { Plus, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useLocation } from 'react-router';
@@ -149,7 +149,7 @@ export function CommentSettingsCard({ className }: { className?: string }) {
       <CardHeader
         titleId={titleId}
         title="Comentários"
-        description="Como o POLVO trata os comentários das publicações desta área de trabalho (Instagram, Facebook e YouTube)."
+        description="Como o Octopus trata os comentários das publicações desta área de trabalho (Instagram, Facebook e YouTube)."
       />
 
       {!current ? (
@@ -173,7 +173,7 @@ export function CommentSettingsCard({ className }: { className?: string }) {
       ) : (
         <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
           <InlineAlert tone="info" title="Nenhuma resposta sai sem aprovação">
-            O POLVO só sugere. Cada resposta precisa ser aprovada por uma pessoa na aba Comentários antes de ir para a
+            O Octopus só sugere. Cada resposta precisa ser aprovada por uma pessoa na aba Comentários antes de ir para a
             rede, e o texto aprovado é exatamente o que é publicado.
           </InlineAlert>
 

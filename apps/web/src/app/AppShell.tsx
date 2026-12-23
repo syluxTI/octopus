@@ -27,7 +27,7 @@ import { errorMessage } from '@/lib/api';
 import { isDevelopment } from '@/lib/env';
 import { RealtimeProvider } from '@/lib/RealtimeProvider';
 import { useAppConfig } from '@/lib/use-app-config';
-import { ROLE_LABELS, type WorkspaceRef } from '@polvo/shared';
+import { ROLE_LABELS, type WorkspaceRef } from '@octopus/shared';
 import { useCommentSummary } from '@/features/comments/queries';
 import { MAIN_NAV, pendingCommentsText } from './nav-config';
 import { NavCount } from './NavCount';
@@ -270,7 +270,7 @@ function ShellContent() {
         brand={
           <>
             <IconButton label="Abrir menu" icon={<MenuIcon />} onClick={() => setMenuOpen(true)} />
-            <Link to={HOME_PATH} className="rounded-pill" aria-label="POLVO: ir para o início">
+            <Link to={HOME_PATH} className="rounded-pill" aria-label="Octopus: ir para o início">
               <Logo />
             </Link>
           </>

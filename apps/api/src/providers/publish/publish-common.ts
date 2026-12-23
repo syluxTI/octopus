@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream';
-import { type Destination, NETWORK_LABELS, type Network, validateDestinationText } from '@polvo/shared';
+import { type Destination, NETWORK_LABELS, type Network, validateDestinationText } from '@octopus/shared';
 import {
   ProviderError,
   type PublishInput,
@@ -47,7 +47,7 @@ export async function discardState(input: PublishInput, error: ProviderError): P
 export function expiredResourceError(network: Network, code: string, httpStatus?: number): ProviderError {
   return new ProviderError(
     'TRANSIENT',
-    `O envio ao ${NETWORK_LABELS[network]} expirou antes de terminar. O POLVO vai enviar o vídeo de novo.`,
+    `O envio ao ${NETWORK_LABELS[network]} expirou antes de terminar. O Octopus vai enviar o vídeo de novo.`,
     { code, httpStatus },
   );
 }

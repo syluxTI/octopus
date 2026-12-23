@@ -5,7 +5,7 @@ import {
   replyCommentRequestSchema,
   type Comment,
   type CommentStatus,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, RotateCcw, Sparkles } from 'lucide-react';
 import { useState } from 'react';

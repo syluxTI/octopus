@@ -3,7 +3,7 @@ import { type FakeReplySource, fakeFetch, providerRejection } from '../testing/f
 import { FACEBOOK_OAUTH_SCOPES, FacebookOAuthProvider } from './facebook.oauth.js';
 
 const NOW = new Date('2026-12-02T12:00:00.000Z');
-const REDIRECT = 'https://polvo.teste/api/v1/oauth/facebook/callback';
+const REDIRECT = 'https://octopus.teste/api/v1/oauth/facebook/callback';
 const APP_SECRET = 'segredo-do-app-meta';
 const GRAPH = 'https://graph.facebook.com/v27.0';
 

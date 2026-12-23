@@ -1,4 +1,4 @@
-import { PHOTO_MAX_BYTES, PHOTO_MIME_TYPES } from '@polvo/shared';
+import { PHOTO_MAX_BYTES, PHOTO_MIME_TYPES } from '@octopus/shared';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -105,11 +105,11 @@ describe('Textarea', () => {
     expect(counter()).not.toHaveAttribute('data-over');
     expect(textarea.getAttribute('aria-describedby')).toContain(counter().id);
 
-    await userEvent.type(textarea, ', POLVO!!');
-    expect(textarea).toHaveValue('Olá, POLVO!!');
-    expect(counter()).toHaveTextContent('12/10');
+    await userEvent.type(textarea, ', Octopus!!');
+    expect(textarea).toHaveValue('Olá, Octopus!!');
+    expect(counter()).toHaveTextContent('14/10');
     expect(counter()).toHaveAttribute('data-over', 'true');
-    expect(counter()).toHaveTextContent('12 de 10 caracteres: acima do limite');
+    expect(counter()).toHaveTextContent('14 de 10 caracteres: acima do limite');
     expect(textarea).toHaveAttribute('aria-invalid', 'true');
 
     await userEvent.clear(textarea);

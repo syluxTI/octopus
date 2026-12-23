@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- o corpo das respostas do supertest é `any` */
-import { apiErrorBodySchema, CSRF_HEADER, WORKSPACE_HEADER } from '@polvo/shared';
+import { apiErrorBodySchema, CSRF_HEADER, WORKSPACE_HEADER } from '@octopus/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MeService } from '../src/modules/me/me.service.js';
@@ -38,7 +38,7 @@ describe('guardas globais: sessão, CSRF, troca de senha, perfis e área de trab
       });
       const response = await client.get('/me').expect(401);
       expect(response.body.code).toBe('UNAUTHENTICATED');
-      expect(String(response.headers['set-cookie'])).toMatch(/polvo_session=;/);
+      expect(String(response.headers['set-cookie'])).toMatch(/octopus_session=;/);
     });
 
     it('a atividade renova o prazo de inatividade (lastSeenAt), no máximo uma vez por minuto', async () => {
@@ -206,7 +206,7 @@ describe('guardas globais: sessão, CSRF, troca de senha, perfis e área de trab
     });
   });
 
-  describe('área de trabalho efetiva (cabeçalho x-polvo-workspace)', () => {
+  describe('área de trabalho efetiva (cabeçalho x-octopus-workspace)', () => {
     it('é ignorado para CLIENT: a área ativa é sempre a dele', async () => {
       const other = await createWorkspace(ctx);
       const { client, workspaceId } = await createLoggedUser(ctx, 'CLIENT');

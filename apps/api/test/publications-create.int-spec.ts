@@ -4,7 +4,7 @@ import {
   createPublicationsResponseSchema,
   type Destination,
   type PublicationDetail,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MediaAsset } from '../src/generated/prisma/client.js';
 import {
@@ -23,7 +23,7 @@ const UNKNOWN_ID = '018f0000-0000-7000-8000-000000000000';
 const text = (destination: Destination, extra: Record<string, unknown> = {}) => ({
   destination,
   title: destination.startsWith('YOUTUBE') ? `Título ${destination}` : null,
-  body: `Legenda para ${destination} #polvo`,
+  body: `Legenda para ${destination} #octopus`,
   ...extra,
 });
 

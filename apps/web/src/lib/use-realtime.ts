@@ -1,4 +1,4 @@
-import type { RealtimeEvent, RealtimeEventType } from '@polvo/shared';
+import type { RealtimeEvent, RealtimeEventType } from '@octopus/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { RealtimeClient, type RealtimeClientOptions, type RealtimeStatus } from './realtime';
@@ -23,7 +23,7 @@ export interface RealtimeHandle {
 }
 
 /**
- * Tempo real do POLVO (RF-14): mantém UMA conexão com `GET /stream` enquanto `enabled`.
+ * Tempo real do Octopus (RF-14): mantém UMA conexão com `GET /stream` enquanto `enabled`.
  *  - evento recebido → refaz as consultas dos domínios afetados (REALTIME_INVALIDATIONS);
  *  - reconectou depois de uma queda → refaz todas as consultas (os eventos perdidos não voltam);
  *  - aba voltou ao primeiro plano ou a rede voltou → tenta reconectar na hora;

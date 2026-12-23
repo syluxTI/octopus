@@ -1,4 +1,4 @@
-import { pageConflictSchema, type FacebookPageOption, type PageConflict } from '@polvo/shared';
+import { pageConflictSchema, type FacebookPageOption, type PageConflict } from '@octopus/shared';
 import { z } from 'zod';
 
 /** Regras do diálogo de fanpages (RF-17, RN-02) que não dependem de componente. */

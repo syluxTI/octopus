@@ -1,4 +1,4 @@
-import type { Comment, CommentListResponse, Profile } from '@polvo/shared';
+import type { Comment, CommentListResponse, Profile } from '@octopus/shared';
 
 /** Perfil resumido que acompanha cada comentário (o contrato exporta só o schema). */
 export type CommentProfile = Comment['profile'];

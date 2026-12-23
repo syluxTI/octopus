@@ -1,4 +1,4 @@
-import { type Destination, DESTINATION_NETWORK, type Network } from '@polvo/shared';
+import { type Destination, DESTINATION_NETWORK, type Network } from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MetricsCollectorService } from '../src/modules/metrics/metrics-collector.service.js';
 import { MetricsTuning } from '../src/modules/metrics/metrics.tuning.js';
@@ -107,7 +107,7 @@ describe('envio com os adaptadores de simulação (registro real + worker)', () 
     expect(draft.nextMetricsAt!.getTime()).toBeGreaterThan(draft.finishedAt!.getTime());
     for (const target of published) {
       expect(target.externalId).toMatch(/^sim-(ig|fb|yt)-[0-9a-f]{12}$/);
-      expect(target.permalink).toContain('https://simulacao.polvo.invalid/');
+      expect(target.permalink).toContain('https://simulacao.octopus.invalid/');
       expect(target.permalink).toContain(target.externalId);
       expect(target.errorKind).toBeNull();
       expect(target.platformState).toMatchObject({ adapter: SIMULATION_PUBLISH_ADAPTER, step: 'published' });
@@ -150,7 +150,7 @@ describe('envio com os adaptadores de simulação (registro real + worker)', () 
     const post = await ctx.prisma.publicationTarget.findUniqueOrThrow({ where: { id: draft.id } });
     expect(post.status).toBe('PUBLISHED');
     expect(post.externalId).toMatch(/^sim-tt-[0-9a-f]{12}$/);
-    expect(post.permalink).toBe(`https://simulacao.polvo.invalid/tiktok/video/${post.externalId}`);
+    expect(post.permalink).toBe(`https://simulacao.octopus.invalid/tiktok/video/${post.externalId}`);
     expect(post.publishedAt).toBeInstanceOf(Date);
     expect(post.finishedAt).toEqual(draft.finishedAt);
     expect(post.nextMetricsAt!.getTime()).toBeGreaterThan(post.publishedAt!.getTime());

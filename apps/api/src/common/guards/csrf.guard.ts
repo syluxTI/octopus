@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { CSRF_HEADER } from '@polvo/shared';
+import { CSRF_HEADER } from '@octopus/shared';
 import type { Request } from 'express';
 import { AppConfig } from '../../config/app-config.js';
 import { SessionService } from '../../modules/auth/session.service.js';

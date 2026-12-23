@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, HttpCode, Param, Post, Put, Req } from '@nestjs/common';
 import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
-import { type MediaAsset, ROLE_GROUPS, type UploadPartResponse, type UploadSession } from '@polvo/shared';
+import { type MediaAsset, ROLE_GROUPS, type UploadPartResponse, type UploadSession } from '@octopus/shared';
 import type { Request } from 'express';
 import { ZodResponse } from 'nestjs-zod';
 import { AppException } from '../../common/app-exception.js';

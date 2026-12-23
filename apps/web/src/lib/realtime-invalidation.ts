@@ -1,4 +1,4 @@
-import type { RealtimeEventType } from '@polvo/shared';
+import type { RealtimeEventType } from '@octopus/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { QUERY_DOMAINS, type QueryDomain } from './query-keys';
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Pilha completa local do POLVO em Docker (docker-compose.yml): PostgreSQL, Redis, RabbitMQ, preparo
+# Pilha completa local do Octopus em Docker (docker-compose.yml): PostgreSQL, Redis, RabbitMQ, preparo
 # (migrations + bootstrap), API, worker e front. Independente do ambiente de desenvolvimento (polvo-dev-*).
 #
 #   ./scripts/stack.sh up         constrói as imagens que faltarem e sobe tudo (espera ficar saudável)
-#   ./scripts/stack.sh build      reconstrói as duas imagens (polvo-api:local e polvo-web:local)
+#   ./scripts/stack.sh build      reconstrói as duas imagens (octopus-api:local e octopus-web:local)
 #   ./scripts/stack.sh ps         situação dos serviços
 #   ./scripts/stack.sh logs -f api
 #   ./scripts/stack.sh down       para e remove os contêineres (os dados ficam nos volumes)
@@ -11,7 +11,7 @@
 #   ./scripts/stack.sh <args>     qualquer outro comando vai direto para o docker compose
 #
 # Na primeira vez cria deploy/.env.stack a partir de deploy/stack.env.example e preenche os segredos em branco
-# com valores aleatórios (o arquivo fica fora do git). Só mexe em recursos polvo-stack-* e nas imagens polvo-*:local.
+# com valores aleatórios (o arquivo fica fora do git). Só mexe em recursos octopus-stack-* e nas imagens octopus-*:local.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -64,8 +64,8 @@ build_image() { # build_image <etiqueta> <Dockerfile>
 }
 
 build_images() {
-  build_image polvo-api:local apps/api/Dockerfile
-  build_image polvo-web:local apps/web/Dockerfile
+  build_image octopus-api:local apps/api/Dockerfile
+  build_image octopus-web:local apps/web/Dockerfile
 }
 
 env_value() { # lê NOME do arquivo de variáveis (sem aspas)
@@ -76,8 +76,8 @@ case "${1:-}" in
   up)
     shift
     ensure_env_file
-    docker image inspect polvo-api:local >/dev/null 2>&1 || build_image polvo-api:local apps/api/Dockerfile
-    docker image inspect polvo-web:local >/dev/null 2>&1 || build_image polvo-web:local apps/web/Dockerfile
+    docker image inspect octopus-api:local >/dev/null 2>&1 || build_image octopus-api:local apps/api/Dockerfile
+    docker image inspect octopus-web:local >/dev/null 2>&1 || build_image octopus-web:local apps/web/Dockerfile
     compose up -d --wait "$@"
     port="${WEB_PORT:-$(env_value WEB_PORT)}"
     say "no ar: http://127.0.0.1:${port:-8473}"
@@ -90,7 +90,7 @@ case "${1:-}" in
     shift
     ensure_env_file
     compose down --volumes --remove-orphans "$@"
-    say "pilha removida, com os volumes polvo-stack-*"
+    say "pilha removida, com os volumes octopus-stack-*"
     ;;
   '' | -h | --help | help)
     sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'

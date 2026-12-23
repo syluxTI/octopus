@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { NETWORK_PROFILE_KIND, NETWORKS, type Network } from '@polvo/shared';
+import { NETWORK_PROFILE_KIND, NETWORKS, type Network } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import type { TokenSet } from '../provider.types.js';
 import { providerRejection } from '../testing/fake-fetch.js';
@@ -81,7 +81,7 @@ describe('SimulationOAuthProvider', () => {
           username: account.username,
         });
         expect(account.profiles[0]!.name).toMatch(/ \(simulação\)$/);
-        expect(account.profiles[0]!.url).toContain('simulacao.polvo.invalid');
+        expect(account.profiles[0]!.url).toContain('simulacao.octopus.invalid');
         expect(account.profiles[0]!.followerCount).toBeGreaterThan(0);
       }
     },

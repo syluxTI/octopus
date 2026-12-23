@@ -1,4 +1,4 @@
-import type { PublicationTarget } from '@polvo/shared';
+import type { PublicationTarget } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/lib/api';
 import { describeActionError, describeRetryRefusals, expiredProfilesOf } from './action-errors';

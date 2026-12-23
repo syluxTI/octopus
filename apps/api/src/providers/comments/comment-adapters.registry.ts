@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { COMMENT_NETWORKS, type CommentNetwork, NETWORK_LABELS } from '@polvo/shared';
+import { COMMENT_NETWORKS, type CommentNetwork, NETWORK_LABELS } from '@octopus/shared';
 import { AppConfig } from '../../config/app-config.js';
 import { IntegrationSettings } from '../../modules/integrations/integration-settings.js';
 import { ProviderHttpClient } from '../http/provider-http.js';

@@ -1,4 +1,4 @@
-import { createPublicationsRequestSchema, type Profile } from '@polvo/shared';
+import { createPublicationsRequestSchema, type Profile } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { BLOCK_AURORA, BLOCK_CENTRO, blockFixture, connectionFixture, profileFixture } from '@/features/connections/fixtures';
 import { ApiError } from '@/lib/api';

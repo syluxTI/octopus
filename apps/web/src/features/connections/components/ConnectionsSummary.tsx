@@ -1,4 +1,4 @@
-import type { BlockListResponse } from '@polvo/shared';
+import type { BlockListResponse } from '@octopus/shared';
 import { TriangleAlert } from 'lucide-react';
 import { Card, cn, formatNumber } from '@/design-system';
 

@@ -6,7 +6,7 @@ import {
   limitHashtags,
   limitMentions,
   removeForbiddenChars,
-} from '@polvo/shared';
+} from '@octopus/shared';
 
 // Os limitadores de hashtag e menção moraram aqui; hoje são do contrato (a cópia do texto-base usa os mesmos).
 export { limitHashtags, limitMentions };

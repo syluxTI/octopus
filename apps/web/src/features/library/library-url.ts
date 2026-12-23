@@ -5,7 +5,7 @@ import {
   PUBLICATION_STATUSES,
   type Destination,
   type PublicationStatus,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { PATHS } from '@/app/paths';
 
 /**

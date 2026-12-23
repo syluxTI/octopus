@@ -1,4 +1,4 @@
-import { idSchema, type Destination, type PublicationDetail } from '@polvo/shared';
+import { idSchema, type Destination, type PublicationDetail } from '@octopus/shared';
 import { CalendarClock, FileX2, Repeat2, SearchX } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';

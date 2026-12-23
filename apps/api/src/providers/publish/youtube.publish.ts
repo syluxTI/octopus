@@ -1,4 +1,4 @@
-import { type Destination, SHORTS_MAX_SECONDS, type YoutubeOptions } from '@polvo/shared';
+import { type Destination, SHORTS_MAX_SECONDS, type YoutubeOptions } from '@octopus/shared';
 import { unexpectedResponseError } from '../errors/provider-errors.js';
 import {
   classifyYouTubeError,
@@ -277,7 +277,7 @@ export class YouTubePublishAdapter implements PublishAdapter {
     // O estado fica: a próxima chamada pergunta à sessão o que aconteceu.
     throw new ProviderError(
       'TRANSIENT',
-      'O YouTube não confirmou o recebimento do vídeo. O POLVO vai conferir e continuar o envio.',
+      'O YouTube não confirmou o recebimento do vídeo. O Octopus vai conferir e continuar o envio.',
       { code: 'upload_unconfirmed' },
     );
   }

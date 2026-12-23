@@ -448,7 +448,7 @@ describe('S3StorageDriver (cliente substituído por dublê)', () => {
   });
 
   describe('CORS do envio direto (ensureBrowserUploadAccess)', () => {
-    const ORIGIN = 'https://polvo.exemplo.com';
+    const ORIGIN = 'https://octopus.exemplo.com';
     const rule = browserUploadCorsRule([ORIGIN]);
     const noCors = (): never => {
       throw sdkError('NoSuchCORSConfiguration', 404);
@@ -489,7 +489,7 @@ describe('S3StorageDriver (cliente substituído por dublê)', () => {
       }
     });
 
-    it('regra de terceiros é mantida; a regra antiga do POLVO (outra origem) é trocada', async () => {
+    it('regra de terceiros é mantida; a regra antiga do Octopus (outra origem) é trocada', async () => {
       const foreign = { AllowedOrigins: ['https://outro.site'], AllowedMethods: ['GET'] };
       const old = browserUploadCorsRule(['https://endereco-antigo.exemplo.com']);
       // Regras que NÃO atendem: sem ETag exposto, sem PUT, ou só com alguns cabeçalhos liberados.
@@ -584,13 +584,13 @@ describe('S3StorageDriver (cliente substituído por dublê)', () => {
 
 /**
  * Contra um serviço S3 de verdade (MinIO, por exemplo). Roda só com as variáveis definidas:
- *   S3_TEST_ENDPOINT, S3_TEST_ACCESS_KEY_ID, S3_TEST_SECRET_ACCESS_KEY, S3_TEST_BUCKET (padrão "polvo-test"),
+ *   S3_TEST_ENDPOINT, S3_TEST_ACCESS_KEY_ID, S3_TEST_SECRET_ACCESS_KEY, S3_TEST_BUCKET (padrão "octopus-test"),
  *   S3_TEST_REGION (padrão "us-east-1").
  */
 const realEndpoint = process.env['S3_TEST_ENDPOINT'];
 
 describe.skipIf(!realEndpoint)('S3StorageDriver (serviço real em S3_TEST_ENDPOINT)', () => {
-  const bucket = process.env['S3_TEST_BUCKET'] ?? 'polvo-test';
+  const bucket = process.env['S3_TEST_BUCKET'] ?? 'octopus-test';
   const folder = `test-${randomUUID()}`;
   let client: S3Client;
   let driver: S3StorageDriver;
@@ -692,7 +692,7 @@ describe.skipIf(!realEndpoint)('S3StorageDriver (serviço real em S3_TEST_ENDPOI
 
   it('CORS do envio direto: prepara o bucket e a pré-verificação do navegador passa para a origem do sistema', async () => {
     await setup();
-    const origin = 'https://polvo.exemplo.com';
+    const origin = 'https://octopus.exemplo.com';
     const first = await driver.ensureBrowserUploadAccess([origin]);
     // "updated"/"unchanged": o serviço aceita PutBucketCors. "verified": não aceita (MinIO comunitário), mas o
     // CORS global dele já libera a origem.

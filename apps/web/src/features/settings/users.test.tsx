@@ -1,4 +1,4 @@
-import { CSRF_HEADER, WORKSPACE_HEADER, type User } from '@polvo/shared';
+import { CSRF_HEADER, WORKSPACE_HEADER, type User } from '@octopus/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -484,7 +484,7 @@ describe('Configurações — bloquear e desbloquear', () => {
     expect(screen.queryByRole('menuitem', { name: 'Bloquear' })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('menuitem', { name: 'Desbloquear' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Desbloquear usuário?' });
-    expect(dialog).toHaveTextContent('Beatriz Nogueira volta a poder entrar no POLVO.');
+    expect(dialog).toHaveTextContent('Beatriz Nogueira volta a poder entrar no Octopus.');
     await user.click(within(dialog).getByRole('button', { name: 'Desbloquear' }));
     expect(await screen.findByText('Usuário desbloqueado')).toBeInTheDocument();
     expect(calls).toHaveLength(1);

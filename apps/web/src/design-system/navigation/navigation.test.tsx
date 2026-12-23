@@ -188,16 +188,16 @@ describe('PillSelector', () => {
 
 describe('AppHeader', () => {
   it('organiza as três zonas: marca, navegação e utilitários', () => {
-    render(<AppHeader brand={<span>POLVO</span>} nav={<nav aria-label="Abas">abas</nav>} utilities={<button type="button">Perfil</button>} />);
+    render(<AppHeader brand={<span>Octopus</span>} nav={<nav aria-label="Abas">abas</nav>} utilities={<button type="button">Perfil</button>} />);
     const header = screen.getByRole('banner');
     const zone = (name: string) => header.querySelector(`[data-zone="${name}"]`);
-    expect(zone('brand')).toHaveTextContent('POLVO');
+    expect(zone('brand')).toHaveTextContent('Octopus');
     expect(zone('nav')).toContainElement(screen.getByRole('navigation', { name: 'Abas' }));
     expect(zone('utilities')).toContainElement(screen.getByRole('button', { name: 'Perfil' }));
   });
 
   it('sem navegação não cria a zona central', () => {
-    render(<AppHeader brand={<span>POLVO</span>} />);
+    render(<AppHeader brand={<span>Octopus</span>} />);
     expect(screen.getByRole('banner').querySelector('[data-zone="nav"]')).toBeNull();
   });
 });

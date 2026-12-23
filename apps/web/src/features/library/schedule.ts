@@ -1,4 +1,4 @@
-import { appDateTimeToUtc, appDay } from '@polvo/shared';
+import { appDateTimeToUtc, appDay } from '@octopus/shared';
 import { formatTime } from '@/design-system';
 
 /**

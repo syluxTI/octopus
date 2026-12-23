@@ -1,4 +1,4 @@
-import { appDay } from '@polvo/shared';
+import { appDay } from '@octopus/shared';
 
 /** Funções puras da coleta de métricas: cadência, dia da medição e ganho do dia. */
 

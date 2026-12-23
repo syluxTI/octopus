@@ -2,7 +2,7 @@
  * COLETA DE MÉTRICAS (Onda 4) — agendador + consumidor de `metricas.coletar`, com o AppModule real, PostgreSQL,
  * Redis e RabbitMQ de verdade e as redes falsas (`FakeMetricsAdapters`). O relógio da coleta é do teste.
  */
-import type { Network } from '@polvo/shared';
+import type { Network } from '@octopus/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CacheService } from '../src/infra/redis/cache.service.js';
 import { DashboardService } from '../src/modules/dashboard/dashboard.service.js';

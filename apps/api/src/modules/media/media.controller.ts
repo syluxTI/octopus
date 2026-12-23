@@ -1,7 +1,7 @@
 import { pipeline } from 'node:stream/promises';
 import { Controller, Delete, Get, HttpCode, Param, Query, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { type MediaAsset, type MediaListResponse, ROLE_GROUPS } from '@polvo/shared';
+import { type MediaAsset, type MediaListResponse, ROLE_GROUPS } from '@octopus/shared';
 import type { Request, Response } from 'express';
 import { ZodResponse } from 'nestjs-zod';
 import type { AuthContext } from '../../common/auth/auth.types.js';

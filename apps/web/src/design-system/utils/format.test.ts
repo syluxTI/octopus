@@ -118,7 +118,7 @@ describe('outros formatos', () => {
 
   it('iniciais do nome', () => {
     expect(initialsOf('Maria Clara Souza')).toBe('MS');
-    expect(initialsOf('  polvo ')).toBe('P');
+    expect(initialsOf('  octopus ')).toBe('O');
     expect(initialsOf('')).toBe('?');
     expect(initialsOf('émerson silva')).toBe('ÉS');
     // complemento entre parênteses e pontuação não viram inicial

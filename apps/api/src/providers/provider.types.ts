@@ -1,8 +1,8 @@
 import type { Readable } from 'node:stream';
-import type { Destination, DestinationOptions, ErrorKind, Network, ProfileKind } from '@polvo/shared';
+import type { Destination, DestinationOptions, ErrorKind, Network, ProfileKind } from '@octopus/shared';
 
 /**
- * INTERFACE COM AS REDES — a costura entre o POLVO e Instagram, Facebook, TikTok e YouTube.
+ * INTERFACE COM AS REDES — a costura entre o Octopus e Instagram, Facebook, TikTok e YouTube.
  *
  * Pertence à coordenação: os agentes implementam e consomem; se faltar algo, relatam.
  *

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- o corpo das respostas do supertest é `any` */
 import { createHash, randomBytes } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { DESTINATIONS, type MediaAsset, type UploadSession } from '@polvo/shared';
+import { DESTINATIONS, type MediaAsset, type UploadSession } from '@octopus/shared';
 import type { Request } from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AuthContext } from '../src/common/auth/auth.types.js';

@@ -8,7 +8,7 @@ import {
   type Destination,
   type Network,
   type Profile,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { formatDate } from '@/design-system';
 
 /** Regras de apresentação da aba Conexões que não dependem de componente (fáceis de testar). */

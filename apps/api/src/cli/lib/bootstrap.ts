@@ -55,7 +55,7 @@ export async function runBootstrap(ctx: CliContext, log: Log = defaultLog): Prom
 
   return prisma.$transaction(async (tx) => {
     // Duas instâncias subindo ao mesmo tempo: só uma cria (a outra espera aqui e encontra o ADMIN pronto).
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('polvo:bootstrap'))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('octopus:bootstrap'))`;
     if ((await tx.user.findFirst({ where: { role: 'ADMIN' }, select: { id: true } })) !== null) {
       log('já existe administrador: nada a fazer.');
       return { admin: 'existing', workspace: 'untouched' } as const;

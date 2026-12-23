@@ -21,9 +21,9 @@ import { TIKTOK_SIGNATURE_MAX_AGE_SECONDS, verifyTikTokSignature } from './tikto
  *   promoted     rascunho identificado: a entrega passou a PUBLISHED
  *   scheduled    o acompanhamento da entrega foi adiantado (a coleta confere a rede em seguida)
  *   failed       o TikTok informou falha do rascunho: motivo gravado na entrega
- *   expired      a conta removeu o acesso do POLVO: conexão marcada como expirada
+ *   expired      a conta removeu o acesso do Octopus: conexão marcada como expirada
  *   noted        o post deixou de ser público: registrado, e a coleta confere em seguida
- *   ignored      evento que o POLVO não usa, de outro aplicativo ou sem entrega correspondente
+ *   ignored      evento que o Octopus não usa, de outro aplicativo ou sem entrega correspondente
  *   duplicate    aviso repetido (o TikTok entrega "pelo menos uma vez")
  *   retry        a entrega ainda está sendo gravada pelo worker: resposta 503 para o TikTok reenviar
  */
@@ -249,7 +249,7 @@ export class TikTokWebhookService {
       select: { id: true, workspaceId: true },
     });
     const why = REMOVAL_REASONS[Number(event.reason)] ?? 'o acesso foi removido no TikTok';
-    const reason = `O TikTok avisou que o acesso do POLVO a esta conta foi removido (${why}). Conecte a conta novamente.`;
+    const reason = `O TikTok avisou que o acesso do Octopus a esta conta foi removido (${why}). Conecte a conta novamente.`;
     let expired = 0;
     for (const profile of profiles) {
       const outcome = await this.credentials.reportAuthFailure(profile.id, reason, { renew: false });

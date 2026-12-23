@@ -1,4 +1,4 @@
-import type { PublicationMode } from '@polvo/shared';
+import type { PublicationMode } from '@octopus/shared';
 import { Send } from 'lucide-react';
 import { useId } from 'react';
 import { Button, Card } from '@/design-system';

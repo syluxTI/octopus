@@ -1,4 +1,4 @@
-import { NETWORK_LABELS, type Network } from '@polvo/shared';
+import { NETWORK_LABELS, type Network } from '@octopus/shared';
 import { maskPostMetrics, type PostMetricKey } from '../metrics/metrics-catalog.js';
 import { assertDestinationOf, MAX_COUNT, type PostMetricsInput } from '../metrics/metrics-common.js';
 import { type Clock, systemClock } from '../oauth/oauth-common.js';
@@ -12,7 +12,7 @@ import { parseSimulationToken, simulationHash, throwSimulatedFailure } from './s
 
 /**
  * SIMULAÇÃO DAS MÉTRICAS — imita os números das quatro redes quando `PROVIDERS_SIMULATION=true` (recusada em
- * produção). Junto com as simulações do login e da publicação, é o único lugar do POLVO que finge uma rede.
+ * produção). Junto com as simulações do login e da publicação, é o único lugar do Octopus que finge uma rede.
  * Nada sai para a internet e nada é sorteado: o mesmo post, com a mesma idade, tem sempre os mesmos números.
  *
  * POST: os números saem do identificador do post (o "potencial" do vídeo, as taxas de curtida, comentário...) e

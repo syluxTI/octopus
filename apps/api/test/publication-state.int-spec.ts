@@ -1,4 +1,4 @@
-import type { RealtimeEvent } from '@polvo/shared';
+import type { RealtimeEvent } from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TargetStatus } from '../src/generated/prisma/client.js';
 import { RealtimeBus } from '../src/infra/realtime/realtime-bus.js';

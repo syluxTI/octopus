@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- o corpo das respostas do supertest é `any` */
-import type { RealtimeEvent, UploadSession } from '@polvo/shared';
+import type { RealtimeEvent, UploadSession } from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { QUEUES } from '../src/infra/amqp/topology.js';
 import { RealtimeBus } from '../src/infra/realtime/realtime-bus.js';

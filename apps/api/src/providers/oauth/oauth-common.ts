@@ -1,4 +1,4 @@
-import { NETWORK_LABELS, type Network } from '@polvo/shared';
+import { NETWORK_LABELS, type Network } from '@octopus/shared';
 import { type OAuthProvider, ProviderError } from '../provider.types.js';
 
 /** Entradas do contrato (`accountHint`, `codeChallenge` e `codeVerifier` são ignorados por quem não os usa). */

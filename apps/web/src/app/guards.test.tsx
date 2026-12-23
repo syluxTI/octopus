@@ -1,4 +1,4 @@
-import { WORKSPACE_HEADER } from '@polvo/shared';
+import { WORKSPACE_HEADER } from '@octopus/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -41,7 +41,7 @@ describe('caminhos', () => {
 describe('guarda de sessão', () => {
   it('sem sessão: leva ao login guardando a tela pedida', async () => {
     const app = renderApp({ route: '/biblioteca?pagina=2' });
-    expect(screen.getByRole('status', { name: 'Carregando o POLVO' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Carregando o Octopus' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
     expect(where(app)).toBe('/login?next=%2Fbiblioteca%3Fpagina%3D2');
   });
@@ -221,6 +221,6 @@ describe('sessão e área de trabalho escolhida', () => {
     renderApp({ route: '/dashboard' });
     await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
     await waitFor(() => expect(getSelectedWorkspaceId()).toBeNull());
-    expect(window.sessionStorage.getItem('polvo:workspace')).toBeNull();
+    expect(window.sessionStorage.getItem('octopus:workspace')).toBeNull();
   });
 });

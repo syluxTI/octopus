@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Painel de acompanhamento do desenvolvimento do POLVO pelo terminal.
+# Painel de acompanhamento do desenvolvimento do Octopus pelo terminal.
 #
 #   ./scripts/acompanhar.sh            painel ao vivo (ondas + agentes + prazos + últimos eventos), atualiza a cada 2s
 #   ./scripts/acompanhar.sh log        linha do tempo completa, em modo "tail -f"
@@ -73,7 +73,7 @@ agentes() {
 }
 
 painel() {
-  printf '\033[1m POLVO — um vídeo, todos os perfis · desenvolvimento em ondas com multiagentes\033[0m\n'
+  printf '\033[1m Octopus — um vídeo, todos os perfis · desenvolvimento em ondas com multiagentes\033[0m\n'
   printf ' %s\n\n' "$(date '+%d/%m/%Y %H:%M:%S')"
   printf '\033[2m     ONDA  SITUAÇÃO   PROGRESSO         PRAZO          DESCRIÇÃO\033[0m\n'
   awk -F'\t' '

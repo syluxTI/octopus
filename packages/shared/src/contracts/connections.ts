@@ -49,7 +49,7 @@ import { idSchema, isoDateTimeSchema } from '../fields.js';
  * ACCOUNT_IN_ANOTHER_BLOCK, CONFLICT (reconexão com outra conta), PROVIDER_NOT_CONFIGURED, NOT_FOUND (bloco ou
  * conexão apagados durante o login), CONNECTION_EXPIRED (a rede recusou a autorização recém-concedida: basta
  * tentar de novo) e PROVIDER_ERROR (a rede respondeu com erro).
- * O POLVO nunca vê nem guarda a senha do usuário na rede.
+ * O Octopus nunca vê nem guarda a senha do usuário na rede.
  *
  * REGRAS
  *  - Uma conta por rede em cada bloco (NETWORK_ALREADY_CONNECTED); a mesma conta não entra em dois blocos da área

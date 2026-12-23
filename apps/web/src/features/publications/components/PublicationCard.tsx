@@ -1,4 +1,4 @@
-import { appDay, type PublicationDetail } from '@polvo/shared';
+import { appDay, type PublicationDetail } from '@octopus/shared';
 import { memo, useId } from 'react';
 import { Card } from '@/design-system';
 import { excerptOf, isMediaPurged, MEDIA_PURGED_MESSAGE, type TargetFilter } from '../tracking';

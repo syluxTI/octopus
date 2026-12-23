@@ -1,5 +1,5 @@
 /**
- * Design system do POLVO — implementação do guia em docs/anexos/design-system.pdf.
+ * Design system do Octopus — implementação do guia em docs/anexos/design-system.pdf.
  * Vitrine com todos os componentes e variações: /design-system (em desenvolvimento ou como ADMIN).
  *
  * As telas importam SÓ daqui (`@/design-system`) e usam só as classes geradas pelos tokens

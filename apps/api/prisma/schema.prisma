@@ -1,4 +1,4 @@
-// Modelo de dados do POLVO — visão geral em docs/PLANEJAMENTO.md §5.
+// Modelo de dados do Octopus — visão geral em docs/PLANEJAMENTO.md §5.
 //
 // Convenções:
 //  - Datas em UTC (timestamptz). O que é "dia" (métricas diárias) é o dia no fuso America/Sao_Paulo.
@@ -565,7 +565,7 @@ model ProfileMetricDaily {
 
 // ── Comentários (Onda 6) ────────────────────────────────────────────────────
 
-/// Comentário de primeiro nível feito em um post publicado pelo POLVO. Nada é respondido sem aprovação de uma pessoa.
+/// Comentário de primeiro nível feito em um post publicado pelo Octopus. Nada é respondido sem aprovação de uma pessoa.
 model Comment {
   id               String        @id @default(uuid(7)) @db.Uuid
   workspaceId      String        @db.Uuid

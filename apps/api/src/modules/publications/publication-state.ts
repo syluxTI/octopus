@@ -3,7 +3,7 @@ import {
   type PublicationStatus,
   TARGET_STATUS_GROUP,
   type TargetStatus,
-} from '@polvo/shared';
+} from '@octopus/shared';
 
 /**
  * MÁQUINA DE ESTADOS DAS ENTREGAS — regras compartilhadas pela API (criar, alterar, cancelar, reenviar) e pelo
@@ -47,7 +47,7 @@ import {
  *
  * `finishedAt` é gravado em TODA situação final: PUBLISHED, DRAFT_SENT, FAILED, CANCELED e SKIPPED (esta já na
  * criação). DRAFT_SENT não é cancelável nem reenviável e conta como publicada nos contadores e na situação geral.
- * Rascunho que o TikTok informa como FAILED depois de entregue continua DRAFT_SENT (o POLVO entregou): o motivo vai
+ * Rascunho que o TikTok informa como FAILED depois de entregue continua DRAFT_SENT (o Octopus entregou): o motivo vai
  * para `errorCode`/`errorMessage` (sem `errorKind`) e o acompanhamento para.
  *
  * PERFIL NO ENVIO: desconectado (ou conexão fora de ACTIVE) → FAILED com errorKind AUTH; DESLIGADO na aba Conexões
@@ -64,7 +64,7 @@ import {
  *  - erro de PERMISSÃO vindo da rede falha só a entrega e NÃO muda a situação da conexão: boa parte desses erros
  *    é do conteúdo ou da conta (privacidade não permitida, canal sem verificação), não do login. Erro de
  *    AUTENTICAÇÃO passa por `ProfileCredentialsService.reportAuthFailure`, que renova o token ou marca a conexão;
- *  - os limites diários contam só o que o POLVO publicou por aquele perfil; o que foi postado direto na rede
+ *  - os limites diários contam só o que o Octopus publicou por aquele perfil; o que foi postado direto na rede
  *    aparece quando ela recusa (RATE_LIMIT → WAITING_LIMIT).
  *
  * Uma mensagem repetida ou atrasada na fila é inofensiva: o consumidor só assume entregas QUEUED.

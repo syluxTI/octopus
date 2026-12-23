@@ -4,7 +4,7 @@ import {
   WORKSPACE_HEADER,
   type ApiErrorBody,
   type ErrorCode,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { ZodType } from 'zod';
 import { getSelectedWorkspaceId } from './workspace';
 
@@ -14,7 +14,7 @@ export const API_PREFIX = '/api/v1';
  * Evento global disparado em `window` quando uma rota autenticada responde 401: a raiz do app limpa a sessão
  * e leva ao login preservando o destino (app/RootLayout.tsx).
  */
-export const UNAUTHORIZED_EVENT = 'polvo:unauthorized';
+export const UNAUTHORIZED_EVENT = 'octopus:unauthorized';
 
 export const GENERIC_ERROR_MESSAGE = 'Algo deu errado. Tente de novo em instantes.';
 export const NETWORK_ERROR_MESSAGE = 'Não foi possível falar com o servidor. Confira sua conexão.';

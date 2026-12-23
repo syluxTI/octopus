@@ -1,4 +1,4 @@
-import { changePasswordRequestSchema, myAccountSchema, updateMyAccountRequestSchema } from '@polvo/shared';
+import { changePasswordRequestSchema, myAccountSchema, updateMyAccountRequestSchema } from '@octopus/shared';
 import { createZodDto } from 'nestjs-zod';
 
 export class MyAccountDto extends createZodDto(myAccountSchema) {}

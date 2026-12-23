@@ -43,7 +43,11 @@ export const EXAMPLE_SECRETS: readonly string[] = [
   'troque-por-um-segredo-aleatorio-com-pelo-menos-32-caracteres',
   'changeme',
 ];
-export const DEV_ADMIN_PASSWORD_EXAMPLES: readonly string[] = ['Polvo#Local2026!', 'troque-esta-senha-agora'];
+export const DEV_ADMIN_PASSWORD_EXAMPLES: readonly string[] = [
+  'Octopus#Local2026!',
+  'Polvo#Local2026!',
+  'troque-esta-senha-agora',
+];
 
 const MIN_SECRET_LENGTH = 32;
 
@@ -59,7 +63,7 @@ export const envSchema = z
     PORT: int(3433, 1, 65535),
     /** '::' = todas as interfaces (IPv6 e, em Linux dual-stack, IPv4). */
     HOST: text('::'),
-    APP_NAME: text('POLVO'),
+    APP_NAME: text('Octopus'),
     /**
      * Origem pública do sistema (o front; em produção o Caddy repassa /api para a API na mesma origem).
      * Usada na checagem de Origin (CSRF) e para montar o endereço de retorno do OAuth:
@@ -86,12 +90,12 @@ export const envSchema = z
       .url({ protocol: /^rediss?$/, error: 'REDIS_URL inválida' })
       .default('redis://127.0.0.1:6399'),
     /** Prefixo de todas as chaves e canais no Redis (isola ambientes e testes). */
-    REDIS_PREFIX: text('polvo'),
+    REDIS_PREFIX: text('octopus'),
     AMQP_URL: z
       .url({ protocol: /^amqps?$/, error: 'AMQP_URL inválida' })
       .default('amqp://polvo:polvo@127.0.0.1:5682'),
     /** Prefixo de exchanges e filas no RabbitMQ (isola ambientes e testes). */
-    AMQP_PREFIX: text('polvo'),
+    AMQP_PREFIX: text('octopus'),
 
     // ── Segredos ───────────────────────────────────────────────────────────
     /** Deriva o CSRF e assina o `state` do OAuth. >= 32 caracteres em produção. */

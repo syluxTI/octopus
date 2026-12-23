@@ -10,7 +10,7 @@ import type {
   UserListResponse,
   Workspace,
   WorkspaceListResponse,
-} from '@polvo/shared';
+} from '@octopus/shared';
 
 /** Dados de exemplo dos testes, sempre no formato do contrato (packages/shared). */
 
@@ -114,7 +114,7 @@ export const workspacesFixture: WorkspaceListResponse = {
 
 export function configFixture(overrides: Partial<AppConfigResponse> = {}): AppConfigResponse {
   return {
-    appName: 'POLVO',
+    appName: 'Octopus',
     timezone: 'America/Sao_Paulo',
     networksConfigured: ['INSTAGRAM', 'TIKTOK'],
     simulation: false,
@@ -144,10 +144,10 @@ export function commentSettingsFixture(overrides: Partial<CommentSettings> = {})
 /** GET /public/legal — dados das páginas públicas. */
 export function legalFixture(overrides: Partial<LegalInfoResponse> = {}): LegalInfoResponse {
   return {
-    appName: 'POLVO',
+    appName: 'Octopus',
     companyName: 'Estúdio Exemplo',
     contactEmail: 'privacidade@exemplo.com.br',
-    appUrl: 'https://polvo.exemplo.com.br',
+    appUrl: 'https://octopus.exemplo.com.br',
     ...overrides,
   };
 }

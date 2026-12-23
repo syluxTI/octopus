@@ -23,7 +23,7 @@ import { currentPasswordSchema, emailSchema, idSchema, isoDateTimeSchema } from 
 
 export const CSRF_HEADER = 'x-csrf-token';
 /** Só ADMIN: id da área de trabalho em que a requisição opera. */
-export const WORKSPACE_HEADER = 'x-polvo-workspace';
+export const WORKSPACE_HEADER = 'x-octopus-workspace';
 
 export const workspaceRefSchema = z.object({
   id: idSchema,

@@ -1,4 +1,4 @@
-import { INTEGRATION_SOURCE_LABELS, type AiIntegration, type AiModelSource } from '@polvo/shared';
+import { INTEGRATION_SOURCE_LABELS, type AiIntegration, type AiModelSource } from '@octopus/shared';
 import { Sparkles } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Button, Card, ConfirmDialog, Field, InlineAlert, Input, notify, StatusPill } from '@/design-system';
@@ -230,7 +230,7 @@ export function AiIntegrationCard({ ai, className }: AiIntegrationCardProps) {
         {situation}
       </p>
       <p className="body-text mt-2 text-fg-muted">
-        Sem chave, o POLVO continua funcionando: ele copia o texto-base para cada rede, sem adaptar.
+        Sem chave, o Octopus continua funcionando: ele copia o texto-base para cada rede, sem adaptar.
       </p>
 
       <form noValidate autoComplete="off" onSubmit={onSubmit} className="mt-5 flex flex-col gap-4">
@@ -347,7 +347,7 @@ export function AiIntegrationCard({ ai, className }: AiIntegrationCardProps) {
               <p>
                 {ai.envFallback
                   ? 'A chave da IA configurada no servidor volta a valer.'
-                  : 'O POLVO fica sem chave da IA: a adaptação automática é desligada e o texto-base passa a ser copiado para cada rede.'}
+                  : 'O Octopus fica sem chave da IA: a adaptação automática é desligada e o texto-base passa a ser copiado para cada rede.'}
               </p>
               {panelModel ? (
                 <p className="mt-2">O modelo escolhido aqui também é apagado: volta o do servidor ou o padrão do sistema.</p>

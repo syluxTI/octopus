@@ -1,4 +1,4 @@
-import type { MediaAsset } from '@polvo/shared';
+import type { MediaAsset } from '@octopus/shared';
 import { Check, Film, FolderOpen } from 'lucide-react';
 import { useState } from 'react';
 import {

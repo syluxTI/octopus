@@ -9,7 +9,7 @@ import {
   type PublicationStatus,
   type TargetStatus,
   type UserStatus,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { ReactNode } from 'react';
 import { cn } from '../utils/cn';
 import {
@@ -36,7 +36,7 @@ const TONES: Record<StatusTone, { pill: string; dot: string }> = {
   alert: { pill: 'border-transparent bg-alert-soft text-alert-ink', dot: 'bg-alert' },
   neutral: { pill: 'border-line-pill bg-card text-ink-muted', dot: 'border border-ink-muted bg-transparent' },
   muted: { pill: 'border-transparent bg-canvas text-ink-muted', dot: 'bg-ink-secondary' },
-  // Mesma família do `progress`, mas parado: nada mais acontece no POLVO até a pessoa agir no app da rede.
+  // Mesma família do `progress`, mas parado: nada mais acontece no Octopus até a pessoa agir no app da rede.
   handoff: { pill: 'border-slate/40 bg-card text-slate-deep', dot: 'bg-slate' },
 };
 

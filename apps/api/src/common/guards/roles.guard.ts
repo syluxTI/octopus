@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, Injectable, Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Role } from '@polvo/shared';
+import type { Role } from '@octopus/shared';
 import type { Request } from 'express';
 import { AppException } from '../app-exception.js';
 import { ROLES_KEY } from '../decorators/index.js';

@@ -1,4 +1,4 @@
-import type { Network } from '@polvo/shared';
+import type { Network } from '@octopus/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Profile } from '../src/generated/prisma/client.js';
 import { PUBLISH_QUEUES } from '../src/infra/amqp/topology.js';
@@ -185,7 +185,7 @@ describe('envio das publicações: limites das plataformas, tetos e prazos', () 
       attempts: 0,
     });
     expect(waiting.errorMessage).toMatch(
-      new RegExp(`^O limite diário de ${publishedToday} envios do POLVO ao YouTube foi atingido\\.`),
+      new RegExp(`^O limite diário de ${publishedToday} envios do Octopus ao YouTube foi atingido\\.`),
     );
     expect(waiting.errorMessage).toMatch(WHEN);
     expect(waiting.dueAt.getTime()).toBe(day.end.getTime());

@@ -9,7 +9,7 @@ import {
   NETWORKS,
   type NetworkIntegration,
   networkIntegrationSchema,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppConfig } from '../src/config/app-config.js';
 import { TokenCipher } from '../src/infra/crypto/token-cipher.js';

@@ -1,4 +1,4 @@
-import { legalInfoResponseSchema, type LegalInfoResponse } from '@polvo/shared';
+import { legalInfoResponseSchema, type LegalInfoResponse } from '@octopus/shared';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';

@@ -1,8 +1,8 @@
-import type { CommentNetwork, Destination } from '@polvo/shared';
+import type { CommentNetwork, Destination } from '@octopus/shared';
 import type { ProfileCredentials } from '../provider.types.js';
 
 /**
- * COMENTÁRIOS NAS REDES (Onda 6) — a costura entre o POLVO e as APIs de comentários de Instagram, Facebook e
+ * COMENTÁRIOS NAS REDES (Onda 6) — a costura entre o Octopus e as APIs de comentários de Instagram, Facebook e
  * YouTube (o TikTok não tem API de comentários). Dono: agente `api-comentarios`.
  *
  * REGRAS PARA QUEM IMPLEMENTA (as mesmas de ../provider.types.ts)
@@ -36,7 +36,7 @@ export interface ListCommentsInput {
   credentials: ProfileCredentials;
   /** Identificador do post na rede (`PublicationTarget.externalId`). */
   postExternalId: string;
-  /** Nome de usuário do perfil no POLVO: ajuda a reconhecer os comentários do próprio perfil. */
+  /** Nome de usuário do perfil no Octopus: ajuda a reconhecer os comentários do próprio perfil. */
   profileUsername?: string | null;
   cursor?: string | null;
   signal?: AbortSignal;

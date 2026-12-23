@@ -5,7 +5,7 @@ import {
   userListQuerySchema,
   userListResponseSchema,
   userSchema,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { createZodDto } from 'nestjs-zod';
 
 export class UserDto extends createZodDto(userSchema) {}

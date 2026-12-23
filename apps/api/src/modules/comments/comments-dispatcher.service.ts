@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { COMMENT_NETWORKS } from '@polvo/shared';
+import { COMMENT_NETWORKS } from '@octopus/shared';
 import { AppConfig } from '../../config/app-config.js';
 import { AmqpService } from '../../infra/amqp/amqp.service.js';
 import { QUEUES } from '../../infra/amqp/topology.js';

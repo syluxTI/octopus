@@ -14,7 +14,7 @@ import {
   type CommentSyncResponse,
   type ReplyCommentRequest,
   type UpdateCommentSettingsRequest,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { Request } from 'express';
 import { AppException } from '../../common/app-exception.js';
 import type { AuthContext } from '../../common/auth/auth.types.js';
@@ -289,7 +289,7 @@ export class CommentsService {
         repliedById: auth.user.id,
         repliedAt: null,
         errorMessage: null,
-        // Reaprovação depois de FAILED: uma tentativa anterior pode ter chegado à rede sem o POLVO saber. Com
+        // Reaprovação depois de FAILED: uma tentativa anterior pode ter chegado à rede sem o Octopus saber. Com
         // `attempts` > 0 o worker confere as respostas já publicadas antes de enviar de novo.
         attempts: comment.status === 'FAILED' ? 1 : 0,
       },

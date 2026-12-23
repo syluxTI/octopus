@@ -74,7 +74,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return true;
   }
 
-  /** Chave com o prefixo do ambiente: `key('cache', 'dashboard', id)` -> `polvo:cache:dashboard:<id>`. */
+  /** Chave com o prefixo do ambiente: `key('cache', 'dashboard', id)` -> `octopus:cache:dashboard:<id>`. */
   key(...parts: string[]): string {
     return joinRedisKey(this.prefix, ...parts);
   }

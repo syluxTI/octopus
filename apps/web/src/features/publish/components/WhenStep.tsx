@@ -1,4 +1,4 @@
-import { appDay } from '@polvo/shared';
+import { appDay } from '@octopus/shared';
 import { Field, formatLongDate, formatTime, Input, PillSelector, Switch } from '@/design-system';
 import type { PublishDraft, PublishDraftStore, TargetRef } from '../draft-store';
 import {

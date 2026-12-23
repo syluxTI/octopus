@@ -1,4 +1,4 @@
-import type { Publication } from '@polvo/shared';
+import type { Publication } from '@octopus/shared';
 import { Clapperboard } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/design-system';

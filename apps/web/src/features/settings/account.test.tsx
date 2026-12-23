@@ -1,4 +1,4 @@
-import { CSRF_HEADER, PHOTO_MAX_BYTES } from '@polvo/shared';
+import { CSRF_HEADER, PHOTO_MAX_BYTES } from '@octopus/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -105,10 +105,10 @@ describe('Configurações — Minha conta', () => {
     expect(await card.findByText('Informe a senha atual para trocar o e-mail')).toBeInTheDocument();
     expect(calls).toHaveLength(0);
 
-    await user.type(currentPassword, 'Polvo#Local2026!');
+    await user.type(currentPassword, 'Octopus#Local2026!');
     await user.click(card.getByRole('button', { name: 'Salvar alterações' }));
     expect(await screen.findByText('Conta atualizada')).toBeInTheDocument();
-    expect(calls[0]?.body).toEqual({ email: 'rafael.novo@exemplo.com.br', currentPassword: 'Polvo#Local2026!' });
+    expect(calls[0]?.body).toEqual({ email: 'rafael.novo@exemplo.com.br', currentPassword: 'Octopus#Local2026!' });
     // salvo: o campo da senha some de novo
     await waitFor(() => expect(card.queryByLabelText(/Senha atual/)).not.toBeInTheDocument());
     expect(card.getByLabelText(/^E-mail/)).toHaveValue('rafael.novo@exemplo.com.br');
@@ -121,7 +121,7 @@ describe('Configurações — Minha conta', () => {
     const card = within(accountCard());
     await user.clear(card.getByLabelText(/^E-mail/));
     await user.type(card.getByLabelText(/^E-mail/), 'marina@exemplo.com.br');
-    await user.type(await card.findByLabelText(/Senha atual/), 'Polvo#Local2026!');
+    await user.type(await card.findByLabelText(/Senha atual/), 'Octopus#Local2026!');
     await user.click(card.getByRole('button', { name: 'Salvar alterações' }));
     expect(await card.findByText('Este e-mail já está em uso.')).toBeInTheDocument();
     expect(card.getByLabelText(/^E-mail/)).toHaveAttribute('aria-invalid', 'true');
@@ -261,8 +261,8 @@ describe('Configurações — foto de perfil', () => {
 });
 
 describe('Configurações — Senha', () => {
-  const CURRENT = 'Polvo#Local2026!';
-  const NEXT = 'Polvo#Local2026!x';
+  const CURRENT = 'Octopus#Local2026!';
+  const NEXT = 'Octopus#Local2026!x';
 
   async function fill(user: ReturnType<typeof setupUser>, current: string, next: string, confirm = next) {
     const card = within(passwordCard());

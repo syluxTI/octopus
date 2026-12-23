@@ -4,7 +4,7 @@ import {
   type IntegrationsResponse,
   type Network,
   type NetworkIntegration,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { configure, getConfig, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -18,7 +18,7 @@ type TestUser = ReturnType<typeof userEvent.setup>;
 const setupUser = (): TestUser => userEvent.setup({ pointerEventsCheck: 0 });
 
 // ── Dados de exemplo, no formato de contracts/integrations.ts ────────────────
-const redirectOf = (network: Network) => `https://polvo.exemplo.com.br/api/v1/oauth/${network.toLowerCase()}/callback`;
+const redirectOf = (network: Network) => `https://octopus.exemplo.com.br/api/v1/oauth/${network.toLowerCase()}/callback`;
 const MARINA = { id: ADMIN_ID, name: 'Marina Duarte' };
 // 01/12/2026 às 14:30 em Brasília.
 const SAVED_AT = '2026-12-01T17:30:00.000Z';
@@ -609,7 +609,7 @@ describe('Configurações — Integrações: inteligência artificial', () => {
   const aiSave = () => saveButton('Inteligência artificial');
   const testButton = () => ai().getByRole('button', { name: 'Testar chave' });
 
-  it('mostra a situação da chave, o modelo em uso e que sem chave o POLVO continua funcionando', async () => {
+  it('mostra a situação da chave, o modelo em uso e que sem chave o Octopus continua funcionando', async () => {
     await openIntegrations({
       data: integrationsFixture({
         ai: aiFixture({ keySet: false, source: 'NONE', updatedAt: null, updatedBy: null, model: 'modelo-do-servidor', modelSource: 'ENV' }),
@@ -617,7 +617,7 @@ describe('Configurações — Integrações: inteligência artificial', () => {
     });
     expect(ai().getByText('Não configurada')).toBeInTheDocument();
     expect(ai().getByText(/Nenhuma chave da IA configurada/)).toBeInTheDocument();
-    expect(ai().getByText(/Sem chave, o POLVO continua funcionando: ele copia o texto-base para cada rede/)).toBeInTheDocument();
+    expect(ai().getByText(/Sem chave, o Octopus continua funcionando: ele copia o texto-base para cada rede/)).toBeInTheDocument();
     const key = ai().getByLabelText(/^Chave da IA/);
     expect(key).toHaveValue('');
     expect(key).toHaveAttribute('type', 'password');
@@ -737,7 +737,7 @@ describe('Configurações — Integrações: inteligência artificial', () => {
     );
     await user.click(clearButton('Inteligência artificial') as HTMLElement);
     const dialog = await screen.findByRole('alertdialog', { name: 'Apagar o que foi gravado aqui para a IA?' });
-    expect(dialog).toHaveTextContent('O POLVO fica sem chave da IA: a adaptação automática é desligada e o texto-base passa a ser copiado para cada rede.');
+    expect(dialog).toHaveTextContent('O Octopus fica sem chave da IA: a adaptação automática é desligada e o texto-base passa a ser copiado para cada rede.');
     expect(dialog).toHaveTextContent('O modelo escolhido aqui também é apagado');
     await user.click(within(dialog).getByRole('button', { name: 'Apagar' }));
 

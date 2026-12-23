@@ -12,8 +12,8 @@ import {
 } from './helpers/index.js';
 
 const ADMIN = {
-  ADMIN_EMAIL: 'Chefe@Polvo.Test',
-  ADMIN_NAME: 'Chefe do Polvo',
+  ADMIN_EMAIL: 'Chefe@Octopus.Test',
+  ADMIN_NAME: 'Chefe do Octopus',
   ADMIN_INITIAL_PASSWORD: 'Tentaculos-Iniciais-2026',
   WORKSPACE_NAME: 'Agência Central',
 } satisfies EnvOverrides;
@@ -48,7 +48,7 @@ describe('comando bootstrap (área e administrador iniciais)', () => {
     expect(await ctx.prisma.user.count()).toBe(0);
     expect(await ctx.prisma.workspace.count()).toBe(0);
 
-    const onlyEmail = await cli({ ADMIN_EMAIL: 'chefe@polvo.test' }, databases[0]);
+    const onlyEmail = await cli({ ADMIN_EMAIL: 'chefe@octopus.test' }, databases[0]);
     await expect(runBootstrap(onlyEmail, log)).resolves.toMatchObject({ admin: 'skipped' });
     expect(await onlyEmail.prisma.user.count()).toBe(0);
   });
@@ -58,13 +58,13 @@ describe('comando bootstrap (área e administrador iniciais)', () => {
     await expect(runBootstrap(ctx, log)).resolves.toEqual({ admin: 'created', workspace: 'created' });
 
     const admin = await ctx.prisma.user.findUniqueOrThrow({
-      where: { email: 'chefe@polvo.test' },
+      where: { email: 'chefe@octopus.test' },
       include: { workspace: true },
     });
     expect(admin).toMatchObject({
       role: 'ADMIN',
       status: 'ACTIVE',
-      name: 'Chefe do Polvo',
+      name: 'Chefe do Octopus',
       mustChangePassword: true,
       workspace: { name: 'Agência Central', active: true },
     });
@@ -82,7 +82,7 @@ describe('comando bootstrap (área e administrador iniciais)', () => {
     const again = await cli(
       {
         ...ADMIN,
-        ADMIN_EMAIL: 'outro@polvo.test',
+        ADMIN_EMAIL: 'outro@octopus.test',
         ADMIN_NAME: 'Outro Nome',
         ADMIN_INITIAL_PASSWORD: 'Outra-Senha-Inicial-22',
         WORKSPACE_NAME: 'Outra Área',
@@ -95,7 +95,7 @@ describe('comando bootstrap (área e administrador iniciais)', () => {
     expect(after).toHaveLength(1);
     expect(after[0]).toMatchObject({
       id: admin.id,
-      name: 'Chefe do Polvo',
+      name: 'Chefe do Octopus',
       passwordHash: admin.passwordHash,
       updatedAt: admin.updatedAt,
     });
@@ -119,7 +119,7 @@ describe('comando bootstrap (área e administrador iniciais)', () => {
         workspaceId: workspace.id,
         role: 'CLIENT',
         name: 'Cliente',
-        email: 'chefe@polvo.test',
+        email: 'chefe@octopus.test',
         passwordHash: 'x',
       },
     });
@@ -135,7 +135,7 @@ describe('comando bootstrap (área e administrador iniciais)', () => {
         role: 'ADMIN',
         status: 'BLOCKED',
         name: 'Antigo',
-        email: 'antigo@polvo.test',
+        email: 'antigo@octopus.test',
         passwordHash: 'x',
       },
     });
@@ -171,7 +171,7 @@ describe('comando bootstrap (área e administrador iniciais)', () => {
       await runBootstrap(cliCtx, log);
 
       const client = await loginAs(ctx, {
-        email: 'chefe@polvo.test',
+        email: 'chefe@octopus.test',
         password: ADMIN.ADMIN_INITIAL_PASSWORD,
       });
       expect(client.session.user).toMatchObject({ role: 'ADMIN', mustChangePassword: true });

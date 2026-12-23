@@ -1,4 +1,4 @@
-import type { MyAccount, SessionUser, User as UserDto } from '@polvo/shared';
+import type { MyAccount, SessionUser, User as UserDto } from '@octopus/shared';
 import { GLOBAL_PREFIX } from '../../app.setup.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 

@@ -1,4 +1,4 @@
-import type { Block } from '@polvo/shared';
+import type { Block } from '@octopus/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

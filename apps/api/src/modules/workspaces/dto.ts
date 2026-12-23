@@ -3,7 +3,7 @@ import {
   updateWorkspaceRequestSchema,
   workspaceListResponseSchema,
   workspaceSchema,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { createZodDto } from 'nestjs-zod';
 
 export class WorkspaceDto extends createZodDto(workspaceSchema) {}

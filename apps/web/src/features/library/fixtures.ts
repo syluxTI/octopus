@@ -5,7 +5,7 @@ import {
   type PublicationDetail,
   type PublicationListResponse,
   type PublicationTarget,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import {
   BLOCK_CENTRO,
   everySituationTargets,

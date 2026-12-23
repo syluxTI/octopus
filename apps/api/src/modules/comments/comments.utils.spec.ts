@@ -1,4 +1,4 @@
-import { COMMENT_REPLY_MAX } from '@polvo/shared';
+import { COMMENT_REPLY_MAX } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import type { AiMessage } from '../texts/ai-client.js';
 import {

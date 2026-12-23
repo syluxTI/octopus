@@ -1,4 +1,4 @@
-import { type Destination, DESTINATION_NETWORK, NETWORK_LABELS, type Network } from '@polvo/shared';
+import { type Destination, DESTINATION_NETWORK, NETWORK_LABELS, type Network } from '@octopus/shared';
 import { type MetricsAdapter, type PostMetrics, ProviderError } from '../provider.types.js';
 
 /**

@@ -1,5 +1,5 @@
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { DESTINATION_RULES, type Destination } from '@polvo/shared';
+import { DESTINATION_RULES, type Destination } from '@octopus/shared';
 import { z } from 'zod';
 import {
   AI_MAX_TOKENS,
@@ -37,7 +37,7 @@ export interface VariationContext {
   text: DraftText;
 }
 
-export const VARIATION_SYSTEM_PROMPT = `Você escreve variações de um texto de publicação do POLVO, uma plataforma em que uma pessoa ou marca publica o mesmo vídeo vertical em vários perfis da mesma rede social. Para que os perfis não saiam com o texto idêntico, cada perfil recebe uma redação própria do mesmo texto. Você recebe o texto original, já aprovado por quem publica, e entrega a quantidade de versões pedida.
+export const VARIATION_SYSTEM_PROMPT = `Você escreve variações de um texto de publicação do Octopus, uma plataforma em que uma pessoa ou marca publica o mesmo vídeo vertical em vários perfis da mesma rede social. Para que os perfis não saiam com o texto idêntico, cada perfil recebe uma redação própria do mesmo texto. Você recebe o texto original, já aprovado por quem publica, e entrega a quantidade de versões pedida.
 
 O que você escrever é publicado direto em nome da pessoa, sem revisão. Por isso cada campo da resposta leva apenas o texto final: sem apresentação, sem explicação, sem numeração, sem aspas em volta e sem comentário sobre o que você fez.
 

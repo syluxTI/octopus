@@ -18,7 +18,7 @@ import {
   type RealtimeEvent,
   readinessResponseSchema,
   type Role,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { Request } from 'express';
 import { ZodSerializerInterceptor } from 'nestjs-zod';
 import request from 'supertest';
@@ -189,7 +189,7 @@ describe('SystemModule (app de teste com os módulos da infraestrutura)', () => 
     ctx = await createSystemApp(database, {
       REDIS_PREFIX,
       AMQP_PREFIX,
-      APP_NAME: 'POLVO Teste',
+      APP_NAME: 'Octopus Teste',
       LEGAL_COMPANY_NAME: 'Sylux Testes Ltda',
       LEGAL_CONTACT_EMAIL: 'Privacidade@Teste.local',
       PROVIDERS_SIMULATION: 'false',
@@ -250,7 +250,7 @@ describe('SystemModule (app de teste com os módulos da infraestrutura)', () => 
           .expect(200);
         expect(appConfigResponseSchema.parse(response.body)).toEqual(response.body);
         expect(response.body).toEqual({
-          appName: 'POLVO Teste',
+          appName: 'Octopus Teste',
           timezone: 'America/Sao_Paulo',
           networksConfigured: ['FACEBOOK', 'YOUTUBE'],
           simulation: false,
@@ -300,7 +300,7 @@ describe('SystemModule (app de teste com os módulos da infraestrutura)', () => 
       const response = await api().get('/api/v1/public/legal').expect(200);
       expect(legalInfoResponseSchema.parse(response.body)).toEqual(response.body);
       expect(response.body).toEqual({
-        appName: 'POLVO Teste',
+        appName: 'Octopus Teste',
         companyName: 'Sylux Testes Ltda',
         contactEmail: 'privacidade@teste.local',
         appUrl: ctx.app.get(AppConfig).env.APP_URL,

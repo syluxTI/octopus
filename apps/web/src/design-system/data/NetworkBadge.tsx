@@ -1,4 +1,4 @@
-import { NETWORK_LABELS, type Network } from '@polvo/shared';
+import { NETWORK_LABELS, type Network } from '@octopus/shared';
 import { cn } from '../utils/cn';
 
 /** Monograma de cada rede. A biblioteca de ícones não tem logotipos de marca, e o guia não usa as cores delas. */

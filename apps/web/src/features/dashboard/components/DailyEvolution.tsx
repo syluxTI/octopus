@@ -1,4 +1,4 @@
-import type { DashboardTimeseries } from '@polvo/shared';
+import type { DashboardTimeseries } from '@octopus/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useId, useMemo } from 'react';
 import { cn, InlineAlert, PillSelector, Skeleton, TimelineChart } from '@/design-system';

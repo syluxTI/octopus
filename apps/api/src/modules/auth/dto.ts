@@ -1,4 +1,4 @@
-import { loginRequestSchema, sessionResponseSchema } from '@polvo/shared';
+import { loginRequestSchema, sessionResponseSchema } from '@octopus/shared';
 import { createZodDto } from 'nestjs-zod';
 
 export class LoginRequestDto extends createZodDto(loginRequestSchema) {}

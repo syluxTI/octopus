@@ -155,7 +155,7 @@ function isConnected(profile: Prisma.ProfileGetPayload<{ select: typeof connecti
  *     virou post público     DRAFT_SENT → PUBLISHED (condicional): publishedAt, externalId = id público, link,
  *                            nextMetricsAt = agora + FIRST_METRICS_DELAY_SECONDS; auditado e avisado à tela;
  *     ainda rascunho         próximo horário; passou de METRICS_COLLECT_DAYS: para e fica DRAFT_SENT;
- *     FAILED na rede         DECISÃO: continua DRAFT_SENT (o POLVO entregou o rascunho; não é erro de envio), com o
+ *     FAILED na rede         DECISÃO: continua DRAFT_SENT (o Octopus entregou o rascunho; não é erro de envio), com o
  *                            motivo em errorCode/errorMessage (sem errorKind), e o acompanhamento para;
  *     PERMISSION             (ex.: `scope_not_authorized`: a doc não diz se a consulta de status aceita só
  *                            `video.upload`) o acompanhamento para, sem mexer na entrega nem na conexão;
@@ -526,7 +526,7 @@ export class MetricsCollectorService implements OnModuleInit {
           orderBy: { date: 'desc' },
           select: { followers: true },
         });
-        // Primeira medição (não há dia anterior): ganho 0 — esses seguidores já existiam antes de o POLVO medir.
+        // Primeira medição (não há dia anterior): ganho 0 — esses seguidores já existiam antes de o Octopus medir.
         const base = previous?.followers ?? null;
         measured = { followers, followersDelta: base === null ? 0 : followers - base };
       }

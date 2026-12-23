@@ -23,7 +23,7 @@ export const SHORTS_MAX_SECONDS = 180;
 /** Envios por dia de TODO o projeto no Google Cloud (cota padrão de videos.insert), somando todos os canais. */
 export const YOUTUBE_UPLOADS_PER_DAY_PER_PROJECT = 100;
 
-/** Até aqui o Facebook publica como Reel; acima, o POLVO publica como vídeo comum da Página (decisão P8). */
+/** Até aqui o Facebook publica como Reel; acima, o Octopus publica como vídeo comum da Página (decisão P8). */
 export const FACEBOOK_REEL_MAX_SECONDS = 90;
 
 const MB = 1000 * 1000;
@@ -46,7 +46,7 @@ export interface DestinationRules {
   maxDurationSeconds: number;
   /** Acima disso PODE ser recusado, dependendo da conta (aviso, não bloqueio). null = sem faixa de aviso. */
   warnDurationSeconds: number | null;
-  /** null = a rede não documenta um teto relevante (vale o limite do próprio POLVO). */
+  /** null = a rede não documenta um teto relevante (vale o limite do próprio Octopus). */
   maxSizeBytes: number | null;
   /** Publicações por perfil em 24 horas móveis pela API. null = sem número fixo por perfil. */
   dailyLimitPerProfile: number | null;
@@ -101,14 +101,14 @@ export const DESTINATION_RULES: Record<Destination, DestinationRules> = {
   FACEBOOK_REELS: {
     titleRequired: false,
     titleMax: null,
-    // A Meta não documenta um limite específico para a descrição do Reel; o POLVO adota o mesmo do Instagram.
+    // A Meta não documenta um limite específico para a descrição do Reel; o Octopus adota o mesmo do Instagram.
     bodyMax: 2200,
     bodyUnit: 'chars',
     hashtagMax: null,
     mentionMax: null,
     forbiddenChars: [],
     minDurationSeconds: 3,
-    // Vídeo comum de Página (decisão P8). Teto adotado pelo POLVO: a documentação oficial consultada não informa
+    // Vídeo comum de Página (decisão P8). Teto adotado pelo Octopus: a documentação oficial consultada não informa
     // duração nem tamanho máximos (docs/integracoes.md §8.10, NÃO VERIFICADO); a rede recusa o que passar do dela.
     maxDurationSeconds: 240 * 60,
     warnDurationSeconds: FACEBOOK_REEL_MAX_SECONDS,

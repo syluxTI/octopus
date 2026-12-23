@@ -4,7 +4,7 @@ import { type FakeReplySource, fakeFetch, providerRejection } from '../testing/f
 import { YOUTUBE_OAUTH_SCOPES, YouTubeOAuthProvider } from './youtube.oauth.js';
 
 const NOW = new Date('2026-12-02T12:00:00.000Z');
-const REDIRECT = 'https://polvo.teste/api/v1/oauth/youtube/callback';
+const REDIRECT = 'https://octopus.teste/api/v1/oauth/youtube/callback';
 const CLIENT_SECRET = 'segredo-do-app-google';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const SCOPE_TEXT = YOUTUBE_OAUTH_SCOPES.join(' ');

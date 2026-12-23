@@ -1,4 +1,4 @@
-import { NETWORK_LABELS, NETWORKS, type Block, type Connection } from '@polvo/shared';
+import { NETWORK_LABELS, NETWORKS, type Block, type Connection } from '@octopus/shared';
 import { Link2, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -169,7 +169,7 @@ export default function ConnectionsPage() {
         <div className="min-w-0">
           <h1 className="page-title text-fg">Conexões</h1>
           <p className="body-text mt-1 max-w-prose-box text-fg-muted">
-            Organize as contas em blocos e conecte cada rede pelo login oficial dela. O POLVO nunca vê nem guarda a
+            Organize as contas em blocos e conecte cada rede pelo login oficial dela. O Octopus nunca vê nem guarda a
             sua senha.
           </p>
         </div>
@@ -279,7 +279,7 @@ export default function ConnectionsPage() {
         title={disconnecting ? `Desconectar o ${NETWORK_LABELS[disconnecting.connection.network]}?` : ''}
         description={
           disconnecting
-            ? `A conta ${disconnecting.connection.displayName} sai do bloco ${disconnecting.block.name}: o POLVO apaga o acesso guardado e os perfis dela deixam de aparecer na seleção de destinos. O histórico de publicações e as métricas são preservados; se você conectar a mesma conta de novo, os perfis voltam.`
+            ? `A conta ${disconnecting.connection.displayName} sai do bloco ${disconnecting.block.name}: o Octopus apaga o acesso guardado e os perfis dela deixam de aparecer na seleção de destinos. O histórico de publicações e as métricas são preservados; se você conectar a mesma conta de novo, os perfis voltam.`
             : ''
         }
         confirmLabel="Desconectar"

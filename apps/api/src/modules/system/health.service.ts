@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { HealthResponse, ReadinessResponse } from '@polvo/shared';
+import type { HealthResponse, ReadinessResponse } from '@octopus/shared';
 import { API_VERSION } from '../../app.setup.js';
 import { AppConfig } from '../../config/app-config.js';
 import { AmqpService } from '../../infra/amqp/amqp.service.js';

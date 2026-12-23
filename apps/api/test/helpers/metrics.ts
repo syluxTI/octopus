@@ -40,7 +40,7 @@
  *      await addProfileDay(ctx, profile, '2026-11-10', { followers: 1500, gained: 20 });
  */
 import { randomUUID } from 'node:crypto';
-import type { Destination, Network } from '@polvo/shared';
+import type { Destination, Network } from '@octopus/shared';
 import type {
   Profile,
   ProfileMetricDaily,

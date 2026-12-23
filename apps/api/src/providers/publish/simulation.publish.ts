@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { type Destination, DESTINATION_NETWORK, NETWORK_LABELS, type Network } from '@polvo/shared';
+import { type Destination, DESTINATION_NETWORK, NETWORK_LABELS, type Network } from '@octopus/shared';
 import { type Clock, systemClock } from '../oauth/oauth-common.js';
 import {
   type DraftCheck,
@@ -24,13 +24,13 @@ import { assertYouTubeDestinationFits } from './youtube.publish.js';
 
 /**
  * SIMULAÇÃO DA PUBLICAÇÃO — imita as cinco saídas quando `PROVIDERS_SIMULATION=true` (recusada em produção).
- * Junto com a simulação do login, é o único lugar do POLVO que finge uma rede. Nada sai para a internet.
+ * Junto com a simulação do login, é o único lugar do Octopus que finge uma rede. Nada sai para a internet.
  *
  * COMPORTAMENTO (igual ao das redes, em poucos segundos)
  *   1ª chamada   confere o texto e o vídeo como a rede faria (limites de texto; em YouTube Shorts, o formato de
  *                Short), "recebe" o vídeo e devolve `pending`.
  *   seguintes    `pending` mais uma vez (em metade dos posts) e depois `published`, com identificador
- *                `sim-<rede>-<hex>` e link em `simulacao.polvo.invalid` (domínio reservado, nunca resolve).
+ *                `sim-<rede>-<hex>` e link em `simulacao.octopus.invalid` (domínio reservado, nunca resolve).
  *
  * TIKTOK (decisão D15): termina como RASCUNHO (`draft_sent`), com `externalId` = identificador do envio
  * (`sim-tt-rascunho-<hex>-<instante do envio em base 36>`). `checkDraft` faz o rascunho "virar post" de forma
@@ -282,7 +282,7 @@ export class SimulationPublishAdapter implements PublishAdapter {
   }
 
   private permalinkOf(destination: Destination, postId: string): string {
-    return `https://simulacao.polvo.invalid/${this.network.toLowerCase()}/${POST_PATH[destination]}/${postId}`;
+    return `https://simulacao.octopus.invalid/${this.network.toLowerCase()}/${POST_PATH[destination]}/${postId}`;
   }
 
   /**

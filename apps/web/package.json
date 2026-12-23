@@ -1,5 +1,5 @@
 {
-  "name": "@polvo/web",
+  "name": "@octopus/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "5.3.0",
     "@hookform/resolvers": "7.0.6",
-    "@polvo/shared": "*",
+    "@octopus/shared": "*",
     "@tanstack/react-query": "5.107.1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",

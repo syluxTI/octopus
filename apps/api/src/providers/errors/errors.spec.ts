@@ -1,4 +1,4 @@
-import type { ErrorKind } from '@polvo/shared';
+import type { ErrorKind } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import type { ProviderHttpResponse } from '../http/provider-http.js';
 import { ProviderError } from '../provider.types.js';

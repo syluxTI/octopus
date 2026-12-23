@@ -1,5 +1,5 @@
 {
-  "name": "@polvo/api",
+  "name": "@octopus/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -28,7 +28,7 @@
     "@nestjs/swagger": "12.1.2",
     "@nestjs/throttler": "6.8.0",
     "@node-rs/argon2": "2.2.2",
-    "@polvo/shared": "*",
+    "@octopus/shared": "*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "amqp-connection-manager": "5.0.1",

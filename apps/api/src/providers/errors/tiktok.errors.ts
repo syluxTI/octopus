@@ -79,7 +79,7 @@ const RULES: Record<string, ErrorRule> = {
     kind: 'RATE_LIMIT',
     message: (label) =>
       `A conta já tem 5 rascunhos pendentes no ${label}. Conclua ou descarte os rascunhos no aplicativo do ` +
-      `${label}; o POLVO tenta enviar de novo em 24 horas.`,
+      `${label}; o Octopus tenta enviar de novo em 24 horas.`,
     retryAfterSeconds: ONE_DAY_SECONDS,
   },
   reached_active_user_cap: {
@@ -96,7 +96,7 @@ const RULES: Record<string, ErrorRule> = {
   scope_not_authorized: { kind: 'PERMISSION' },
   auth_removed: {
     kind: 'PERMISSION',
-    message: (label) => `A autorização do POLVO foi removida no ${label}. Conecte a conta novamente.`,
+    message: (label) => `A autorização do Octopus foi removida no ${label}. Conecte a conta novamente.`,
   },
   spam_risk_user_banned_from_posting: {
     kind: 'PERMISSION',

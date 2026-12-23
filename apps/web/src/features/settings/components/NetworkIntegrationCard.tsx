@@ -4,7 +4,7 @@ import {
   NETWORK_LABELS,
   type NetworkIntegration,
   type SaveNetworkIntegrationRequest,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Button, Card, ConfirmDialog, Field, InlineAlert, Input, NetworkBadge, notify, StatusPill } from '@/design-system';
 import { errorMessage } from '@/lib/api';
@@ -288,7 +288,7 @@ export function NetworkIntegrationCard({ integration, simulation }: NetworkInteg
         title={`Trocar o aplicativo do ${label}?`}
         description={
           <>
-            <p>Você mudou o identificador: o POLVO passa a usar outro aplicativo do {label}.</p>
+            <p>Você mudou o identificador: o Octopus passa a usar outro aplicativo do {label}.</p>
             <p className="mt-2">{reconnectWarning(label, connectedAccounts)}</p>
           </>
         }

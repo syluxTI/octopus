@@ -4,11 +4,11 @@ import { escapeRedisGlob, joinRedisKey, REDIS_NAMESPACES } from './redis.keys.js
 
 describe('chaves do Redis', () => {
   it('toda chave começa com o prefixo do ambiente e junta as partes com ":"', () => {
-    expect(joinRedisKey('polvo', 'cache', 'dashboard', 'abc')).toBe('polvo:cache:dashboard:abc');
+    expect(joinRedisKey('octopus', 'cache', 'dashboard', 'abc')).toBe('octopus:cache:dashboard:abc');
     expect(joinRedisKey('test-x', 'realtime')).toBe('test-x:realtime');
     // Partes já compostas são mantidas como vieram.
-    expect(joinRedisKey('polvo', REDIS_NAMESPACES.lock, 'scheduler:publicar')).toBe(
-      'polvo:lock:scheduler:publicar',
+    expect(joinRedisKey('octopus', REDIS_NAMESPACES.lock, 'scheduler:publicar')).toBe(
+      'octopus:lock:scheduler:publicar',
     );
   });
 
@@ -19,11 +19,11 @@ describe('chaves do Redis', () => {
   });
 
   it('recusa chave sem nome, parte vazia, espaços, quebras de linha e chave longa demais', () => {
-    expect(() => joinRedisKey('polvo')).toThrow();
-    expect(() => joinRedisKey('polvo', 'cache', '')).toThrow();
-    expect(() => joinRedisKey('polvo', 'com espaço')).toThrow();
-    expect(() => joinRedisKey('polvo', 'linha\nnova')).toThrow();
-    expect(() => joinRedisKey('polvo', 'x'.repeat(600))).toThrow();
+    expect(() => joinRedisKey('octopus')).toThrow();
+    expect(() => joinRedisKey('octopus', 'cache', '')).toThrow();
+    expect(() => joinRedisKey('octopus', 'com espaço')).toThrow();
+    expect(() => joinRedisKey('octopus', 'linha\nnova')).toThrow();
+    expect(() => joinRedisKey('octopus', 'x'.repeat(600))).toThrow();
   });
 
   it('escapa os curingas do padrão do SCAN', () => {

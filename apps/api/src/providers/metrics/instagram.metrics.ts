@@ -17,7 +17,7 @@ import { assertDestinationOf, type PostMetricsInput, toCount } from './metrics-c
  *        A rede pode atrasar os dados em até 48 h; métrica ainda sem dado não vem na resposta e sai `null`.
  * PERFIL GET https://graph.instagram.com/<versão>/me?fields=user_id,followers_count → total de seguidores.
  *
- * O ganho de seguidores do dia é calculado pelo POLVO (diferença entre medições): `follows_and_unfollows` não
+ * O ganho de seguidores do dia é calculado pelo Octopus (diferença entre medições): `follows_and_unfollows` não
  * devolve dados para contas com menos de 100 seguidores.
  */
 const NETWORK = 'INSTAGRAM' as const;

@@ -1,4 +1,4 @@
-import { COMMENT_REPLY_MAX } from '@polvo/shared';
+import { COMMENT_REPLY_MAX } from '@octopus/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CSRF, WS_HOME } from '@/test/fixtures';

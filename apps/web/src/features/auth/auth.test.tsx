@@ -1,4 +1,4 @@
-import { CSRF_HEADER } from '@polvo/shared';
+import { CSRF_HEADER } from '@octopus/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -14,8 +14,8 @@ import { ApiError } from '@/lib/api';
 const setupUser = () => userEvent.setup({ pointerEventsCheck: 0 });
 const where = (app: ReturnType<typeof renderApp>) => `${app.router.state.location.pathname}${app.router.state.location.search}`;
 
-const PASSWORD = 'Polvo#Local2026!';
-const NEW_PASSWORD = 'Polvo#Local2026!x';
+const PASSWORD = 'Octopus#Local2026!';
+const NEW_PASSWORD = 'Octopus#Local2026!x';
 
 async function fillLogin(user: ReturnType<typeof setupUser>, email = 'marina@exemplo.com.br', password = PASSWORD) {
   await user.type(await screen.findByLabelText('E-mail'), email);
@@ -38,7 +38,7 @@ describe('/login', () => {
   it('mostra a marca, o formulário e não promete recuperação de senha que não existe', async () => {
     renderApp({ route: '/login' });
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'POLVO' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Octopus' })).toBeInTheDocument();
     expect(screen.getByLabelText('E-mail')).toHaveAttribute('autocomplete', 'username');
     expect(screen.getByLabelText('Senha')).toHaveAttribute('autocomplete', 'current-password');
     expect(screen.getByLabelText('Senha')).toHaveAttribute('type', 'password');
@@ -115,7 +115,7 @@ describe('/login', () => {
     let header: string | null = 'não chamado';
     server.use(
       http.post(`*${API}/auth/login`, ({ request }) => {
-        header = request.headers.get('x-polvo-workspace');
+        header = request.headers.get('x-octopus-workspace');
         return HttpResponse.json(sessionFixture('ADMIN'));
       }),
       http.get(`*${API}/workspaces`, () => HttpResponse.json({ items: [] })),

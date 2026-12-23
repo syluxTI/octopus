@@ -45,7 +45,7 @@ import {
   type Network,
   type PublicationStatus,
   type TargetStatus,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type {
   MediaAsset,
   Prisma,
@@ -312,7 +312,7 @@ export interface PublishMediaOptions {
 
 /** Vídeo (padrão READY, vertical, 30 s) com um arquivo pequeno gravado pelo StorageService do app. */
 export async function createPublishMedia(ctx: TestApp, options: PublishMediaOptions): Promise<MediaAsset> {
-  const content = options.content === undefined ? Buffer.from('video-de-teste-do-polvo') : options.content;
+  const content = options.content === undefined ? Buffer.from('video-de-teste-do-octopus') : options.content;
   const storageKey = `midia/${options.workspaceId}/${randomUUID()}.mp4`;
   if (content) {
     await ctx.app.get(StorageService).putObject(storageKey, content, {
@@ -435,7 +435,7 @@ export async function createPublishingFixture(
         publicationId: publication.id,
         destination,
         title: DESTINATION_NETWORK[destination] === 'YOUTUBE' ? 'Título de teste' : null,
-        body: `Legenda de teste para ${destination} #polvo`,
+        body: `Legenda de teste para ${destination} #octopus`,
         ...(textOptions ? { options: textOptions as Prisma.InputJsonObject } : {}),
       },
     });

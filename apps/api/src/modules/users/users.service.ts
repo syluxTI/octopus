@@ -7,7 +7,7 @@ import {
   type User as UserDto,
   type UserListQuery,
   type UserListResponse,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { Request } from 'express';
 import { AppException } from '../../common/app-exception.js';
 import type { AuthContext } from '../../common/auth/auth.types.js';

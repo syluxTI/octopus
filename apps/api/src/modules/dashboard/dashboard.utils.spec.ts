@@ -1,4 +1,4 @@
-import { DASHBOARD_MAX_DAYS } from '@polvo/shared';
+import { DASHBOARD_MAX_DAYS } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { AppException } from '../../common/app-exception.js';
 import { countDays, previousPeriod, resolvePeriod, TREND_POINTS, trendStart } from './dashboard.utils.js';

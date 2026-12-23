@@ -1,11 +1,11 @@
-import type { ConnectionStatus, MediaStatus, PublicationStatus, TargetStatus, UserStatus } from '@polvo/shared';
+import type { ConnectionStatus, MediaStatus, PublicationStatus, TargetStatus, UserStatus } from '@octopus/shared';
 
 /**
  * Tons da pílula de situação. Economia cromática (guia §1): só `alert` usa cor saturada, e só para pendências
  * reais (conexão expirada, publicação com erro).
  *   success = concluído/ativo · progress = em andamento · warning = aguardando algo externo ·
  *   alert = pendência que pede ação · neutral = ainda vai acontecer · muted = encerrado sem efeito ·
- *   handoff = o POLVO terminou a parte dele e falta a pessoa concluir fora dele (rascunho no app da rede)
+ *   handoff = o Octopus terminou a parte dele e falta a pessoa concluir fora dele (rascunho no app da rede)
  */
 export type StatusTone = 'success' | 'progress' | 'warning' | 'alert' | 'neutral' | 'muted' | 'handoff';
 

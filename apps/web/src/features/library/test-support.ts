@@ -4,7 +4,7 @@ import {
   type Profile,
   type PublicationDetail,
   type RealtimeEvent,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { expect } from 'vitest';

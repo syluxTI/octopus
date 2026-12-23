@@ -1,4 +1,4 @@
-import { DESTINATION_NETWORK, DESTINATIONS, NETWORKS } from '@polvo/shared';
+import { DESTINATION_NETWORK, DESTINATIONS, NETWORKS } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { POST_METRIC_KEYS } from '../metrics/metrics-catalog.js';
 import type { ProfileCredentials } from '../provider.types.js';

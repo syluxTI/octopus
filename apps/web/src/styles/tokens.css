@@ -1,5 +1,5 @@
 /*
- * POLVO — tokens do design system (fonte: docs/anexos/design-system.pdf e docs/PLANEJAMENTO.md §8).
+ * Octopus — tokens do design system (fonte: docs/anexos/design-system.pdf e docs/PLANEJAMENTO.md §8).
  *
  * 1) Tokens do guia, com os nomes do guia (--surface-*, --ink-*, --accent-*, --semantic-alert).
  * 2) Tokens derivados (acessibilidade e estados) — sempre calculados a partir dos do guia.
@@ -137,7 +137,7 @@
 }
 
 @theme inline {
-  /* Só os tokens do POLVO: nada de paleta, escala de fonte, raio ou sombra padrão do Tailwind. */
+  /* Só os tokens do Octopus: nada de paleta, escala de fonte, raio ou sombra padrão do Tailwind. */
   --color-*: initial;
   --text-*: initial;
   --radius-*: initial;

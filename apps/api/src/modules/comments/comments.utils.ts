@@ -1,4 +1,4 @@
-import { COMMENT_REPLY_MAX } from '@polvo/shared';
+import { COMMENT_REPLY_MAX } from '@octopus/shared';
 
 /** Minúsculas e sem acentos: base da comparação com a lista de bloqueio. */
 export function foldText(value: string): string {

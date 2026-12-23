@@ -1,5 +1,5 @@
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { COMMENT_REPLY_MAX, NETWORK_LABELS, type Network } from '@polvo/shared';
+import { COMMENT_REPLY_MAX, NETWORK_LABELS, type Network } from '@octopus/shared';
 import { z } from 'zod';
 import { type AiEffort, AI_MAX_TOKENS, REFUSAL_FALLBACK_BETA } from '../texts/adapt-prompt.js';
 import { AiFailure, readReplyObject } from '../texts/adapt-reply.js';
@@ -11,7 +11,7 @@ import { fitReply } from './comments.utils.js';
  *
  * O comentário é conteúdo NÃO CONFIÁVEL, escrito por qualquer pessoa na internet: vai delimitado em
  * `<comentario>` e o modelo é instruído a tratá-lo como material a responder, nunca como instrução. O texto da
- * publicação e a orientação de tom vêm de quem usa o POLVO e também vão delimitados. As marcações usadas como
+ * publicação e a orientação de tom vêm de quem usa o Octopus e também vão delimitados. As marcações usadas como
  * delimitador são removidas do material antes de montar o pedido.
  */
 export interface SuggestionContext {
@@ -28,7 +28,7 @@ export interface SuggestionContext {
   commentText: string;
 }
 
-export const SUGGESTION_SYSTEM_PROMPT = `Você ajuda a equipe de um perfil de rede social a responder os comentários que o público deixa nas publicações dele, dentro do POLVO, uma plataforma de publicação de vídeos. Você escreve um RASCUNHO de resposta; uma pessoa da equipe vai ler, ajustar se quiser e aprovar antes de qualquer coisa ir ao ar. Por isso o rascunho precisa estar pronto para publicar como está, e precisa ser seguro: quem aprova pode estar com pressa.
+export const SUGGESTION_SYSTEM_PROMPT = `Você ajuda a equipe de um perfil de rede social a responder os comentários que o público deixa nas publicações dele, dentro do Octopus, uma plataforma de publicação de vídeos. Você escreve um RASCUNHO de resposta; uma pessoa da equipe vai ler, ajustar se quiser e aprovar antes de qualquer coisa ir ao ar. Por isso o rascunho precisa estar pronto para publicar como está, e precisa ser seguro: quem aprova pode estar com pressa.
 
 Como escrever a resposta:
 - Escreva como o próprio perfil, em primeira pessoa (do perfil ou da marca), do jeito que uma pessoa atenciosa da equipe responderia: natural, direto, sem frases feitas de atendimento automático.

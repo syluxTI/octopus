@@ -23,7 +23,7 @@
  *    worker (`derivePublicationState`). Sem `texts`, nasce um texto por destino presente nas entregas. Sem
  *    `mediaAssetId`, um vídeo novo é criado.
  */
-import { DESTINATION_NETWORK, type Destination } from '@polvo/shared';
+import { DESTINATION_NETWORK, type Destination } from '@octopus/shared';
 import type {
   MediaAsset,
   Prisma,

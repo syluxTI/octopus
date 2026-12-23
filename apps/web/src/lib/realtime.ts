@@ -3,7 +3,7 @@ import {
   STREAM_WORKSPACE_PARAM,
   type RealtimeEvent,
   type RealtimeEventType,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { API_PREFIX } from './api';
 import { getSelectedWorkspaceId } from './workspace';
 

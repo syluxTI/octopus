@@ -155,7 +155,7 @@ describe('Publicar — passo 1: vídeos', () => {
     expect(state.uploads).toHaveLength(2);
   });
 
-  it('arquivo solto fora da área de envio não faz o navegador abrir o arquivo no lugar do POLVO', async () => {
+  it('arquivo solto fora da área de envio não faz o navegador abrir o arquivo no lugar do Octopus', async () => {
     const { app, state } = await openPublish();
     const dropped = () => ({ dataTransfer: { files: [videoFile('solto.mp4', 10)], types: ['Files'], dropEffect: 'copy' } });
     const outside = screen.getByRole('heading', { level: 1, name: 'Publicar' });

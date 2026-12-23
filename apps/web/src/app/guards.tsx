@@ -13,7 +13,7 @@ function FullScreen({ children }: { children: ReactNode }) {
 export function BootScreen() {
   return (
     <FullScreen>
-      <Spinner size="lg" label="Carregando o POLVO" />
+      <Spinner size="lg" label="Carregando o Octopus" />
     </FullScreen>
   );
 }

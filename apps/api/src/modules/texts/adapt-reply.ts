@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { Destination } from '@polvo/shared';
+import type { Destination } from '@octopus/shared';
 import { z } from 'zod';
 import type { AiMessage } from './ai-client.js';
 import type { DraftText } from './fit-text.js';

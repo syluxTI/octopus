@@ -7,7 +7,7 @@ import {
   type Role,
   type User,
   type UserStatus,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { Ellipsis, KeyRound, Lock, LockOpen, Pencil, Plus, UserRoundSearch, Users } from 'lucide-react';
 import { useId, useState } from 'react';
 import {
@@ -204,7 +204,7 @@ export default function UsersPage() {
         titleId={titleId}
         title="Usuários"
         description={
-          data ? `${pluralize(data.total, 'usuário', 'usuários')}${filtered ? ' com estes filtros' : ' no sistema'}.` : 'Quem pode entrar no POLVO.'
+          data ? `${pluralize(data.total, 'usuário', 'usuários')}${filtered ? ' com estes filtros' : ' no sistema'}.` : 'Quem pode entrar no Octopus.'
         }
         actions={
           <Button variant="primary" leftIcon={<Plus />} onClick={() => setCreating(true)}>
@@ -285,7 +285,7 @@ export default function UsersPage() {
         description={
           blocking?.blocked
             ? `${blocking.user.name} sai do sistema na hora e não consegue mais entrar até ser desbloqueado.`
-            : `${blocking?.user.name ?? ''} volta a poder entrar no POLVO.`
+            : `${blocking?.user.name ?? ''} volta a poder entrar no Octopus.`
         }
         confirmLabel={blocking?.blocked ? 'Bloquear' : 'Desbloquear'}
         tone={blocking?.blocked ? 'danger' : 'default'}

@@ -1,5 +1,5 @@
 /**
- * Montagem de chaves e canais do Redis. Toda chave do POLVO começa com `${REDIS_PREFIX}:` e, em seguida, o
+ * Montagem de chaves e canais do Redis. Toda chave do Octopus começa com `${REDIS_PREFIX}:` e, em seguida, o
  * espaço do serviço que a criou (cache, lock, rate, tmp), o que impede colisões entre os serviços e permite
  * apagar tudo de um ambiente/teste pelo prefixo.
  */

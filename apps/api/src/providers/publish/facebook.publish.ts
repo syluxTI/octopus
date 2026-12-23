@@ -1,4 +1,4 @@
-import { FACEBOOK_REEL_MAX_SECONDS } from '@polvo/shared';
+import { FACEBOOK_REEL_MAX_SECONDS } from '@octopus/shared';
 import {
   classifyFacebookVideoFailure,
   classifyMetaError,
@@ -76,7 +76,7 @@ import {
  * LINK (decisão de 22/12/2026): logo depois de publicado, `GET /{video-id}?fields=permalink_url`; se a rede não
  * devolver, o endereço canônico montado com os ids (facebook-permalink.ts). A entrega nunca sai sem link.
  *
- * FORA: `title` (o POLVO não tem título para o destino do Facebook).
+ * FORA: `title` (o Octopus não tem título para o destino do Facebook).
  */
 export const FACEBOOK_PUBLISH_ADAPTER = 'facebook-reels';
 
@@ -199,7 +199,7 @@ export class FacebookPublishAdapter implements PublishAdapter {
         input,
         new ProviderError(
           'TRANSIENT',
-          'O envio do vídeo ao Facebook falhou no meio do caminho. O POLVO vai enviar de novo.',
+          'O envio do vídeo ao Facebook falhou no meio do caminho. O Octopus vai enviar de novo.',
           { code: 'upload_failed' },
         ),
       );
@@ -470,7 +470,7 @@ export class FacebookPublishAdapter implements PublishAdapter {
       if (stalled >= MAX_STALLED_TRANSFERS) {
         throw new ProviderError(
           'TRANSIENT',
-          'O Facebook não confirmou o avanço do envio do vídeo. O POLVO vai tentar de novo.',
+          'O Facebook não confirmou o avanço do envio do vídeo. O Octopus vai tentar de novo.',
           { code: 'upload_stalled', httpStatus: response.status },
         );
       }

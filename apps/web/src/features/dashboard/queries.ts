@@ -6,7 +6,7 @@ import {
   type DashboardSummary,
   type DashboardTimeseries,
   type DashboardTopVideos,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';

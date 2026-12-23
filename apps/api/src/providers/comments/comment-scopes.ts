@@ -1,4 +1,4 @@
-import { COMMENT_NETWORKS, type CommentNetwork, type Network, supportsComments } from '@polvo/shared';
+import { COMMENT_NETWORKS, type CommentNetwork, type Network, supportsComments } from '@octopus/shared';
 
 /**
  * PERMISSÕES DE COMENTÁRIOS por rede, conferidas contra as que a conta concedeu no login (`SocialAccount.scopes`).

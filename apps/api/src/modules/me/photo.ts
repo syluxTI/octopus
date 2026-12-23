@@ -1,5 +1,5 @@
 import { type CallHandler, type ExecutionContext, Injectable, type NestInterceptor } from '@nestjs/common';
-import { PHOTO_MAX_BYTES, PHOTO_MIME_TYPES } from '@polvo/shared';
+import { PHOTO_MAX_BYTES, PHOTO_MIME_TYPES } from '@octopus/shared';
 import { catchError, type Observable, throwError } from 'rxjs';
 import { AppException } from '../../common/app-exception.js';
 

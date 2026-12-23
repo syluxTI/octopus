@@ -37,7 +37,7 @@ import {
  * (`yt-analytics.readonly`). Onda 6: `youtube.force-ssl`, para ler e responder comentários.
  *
  * PKCE: a doc não prevê para o fluxo de servidor web. `accountHint`: o Google tem `login_hint`, mas ele só aceita
- * e-mail ou o identificador `sub` da conta Google, e o POLVO guarda o id do canal; por isso a dica é ignorada.
+ * e-mail ou o identificador `sub` da conta Google, e o Octopus guarda o id do canal; por isso a dica é ignorada.
  *
  * PERFIL: `channels.list` com `mine=true` (`part=snippet,statistics`). Conta Google sem canal devolve lista vazia
  * (ou o erro `youtubeSignupRequired`): vira `ProviderError` PERMISSION com mensagem clara.

@@ -1100,7 +1100,7 @@ Achados nas páginas oficiais durante a implementação do login das redes (Onda
 - **Páginas** (TB, [getting-started](https://developers.facebook.com/documentation/pages-api/getting-started)): itens com `access_token`, `category`, `category_list`, `name`, `id`, `tasks`. Campos da Página (TB, [referência](https://developers.facebook.com/docs/graph-api/reference/page/)): `followers_count`, `fan_count`, `link`; (LI) `username`, `category`; `access_token` só vem se o usuário tem papel na Página; `picture` é uma borda.
 - **Foto da Página:** pedida como `picture` dentro de `fields` — composição de três trechos oficiais (a borda `picture` da Página; o [guia de expansão](https://developers.facebook.com/docs/graph-api/guides/field-expansion), TB: `fields` aceita "fields or edges"; o formato `picture.data.url` do exemplo de usuário). Se a rede recusar o campo (erro 100), a listagem repete a chamada mínima do guia. As URLs de foto expiram (LI): atualizar o avatar de tempos em tempos.
 - **Paginação** (TB, [results](https://developers.facebook.com/docs/graph-api/results)): cursores em `paging.cursors.after` e `paging.next`; sem `next`, é a última página.
-- **Permissões** (TB, [referência](https://developers.facebook.com/docs/graph-api/reference/user/permissions/)): `GET /{user-id}/permissions` devolve `permission` e `status` (`granted`, `declined`, `expired`); `DELETE /{user-id}/permissions/{permission-name}` revoga UMA permissão. NV: desautorização total do app — por isso desconectar no POLVO apaga os tokens guardados, sem revogar na rede (revogar derrubaria outras conexões da mesma pessoa).
+- **Permissões** (TB, [referência](https://developers.facebook.com/docs/graph-api/reference/user/permissions/)): `GET /{user-id}/permissions` devolve `permission` e `status` (`granted`, `declined`, `expired`); `DELETE /{user-id}/permissions/{permission-name}` revoga UMA permissão. NV: desautorização total do app — por isso desconectar no Octopus apaga os tokens guardados, sem revogar na rede (revogar derrubaria outras conexões da mesma pessoa).
 - **Token longo** (LI, [get-long-lived](https://developers.facebook.com/documentation/facebook-login/guides/access-tokens/get-long-lived)): resposta `{access_token, token_type, expires_in}`; token vencido não se troca ("You can not use an expired token to request a long-lived token"). NV: se trocar um token longo por outro estende a validade — a renovação do Facebook não é garantida; recusa definitiva vira "reconectar".
 - **Limites** (TB, [rate-limiting](https://developers.facebook.com/docs/graph-api/overview/rate-limiting)): `estimated_time_to_regain_access` do cabeçalho `X-Business-Use-Case-Usage` vem em **minutos**. Não há menção a `Retry-After`.
 - **Erros** (LI, [error-handling](https://developers.facebook.com/docs/graph-api/guides/error-handling)): além da tabela da §2.5, existem o código 3 (recurso ou permissão; classificado como PERMISSION) e o subcódigo 492.
@@ -1125,13 +1125,13 @@ Achados nas páginas oficiais durante a implementação do login das redes (Onda
 
 ### 8.5 Desconectar
 
-Ao desconectar, o POLVO apaga os tokens guardados. No TikTok e no Google ele também revoga o acesso na rede, em melhor esforço, **somente quando a mesma conta não continua conectada em outro bloco ou área de trabalho** (revogar derrubaria a outra conexão). No Instagram e no Facebook não há revogação: a pessoa remove o aplicativo nas configurações da própria rede, se quiser. A conferir na homologação: dois canais do YouTube da mesma conta Google (contas de marca) — revogar um não deve afetar o outro.
+Ao desconectar, o Octopus apaga os tokens guardados. No TikTok e no Google ele também revoga o acesso na rede, em melhor esforço, **somente quando a mesma conta não continua conectada em outro bloco ou área de trabalho** (revogar derrubaria a outra conexão). No Instagram e no Facebook não há revogação: a pessoa remove o aplicativo nas configurações da própria rede, se quiser. A conferir na homologação: dois canais do YouTube da mesma conta Google (contas de marca) — revogar um não deve afetar o outro.
 
 ### 8.6 TikTok: o que a tela de publicar precisa mostrar (conferido em 02/12/2026)
 
-Fonte: [Content Sharing Guidelines](https://developers.tiktok.com/doc/content-sharing-guidelines), seção "Required UX Implementation in Your App" (página atualizada em 30/11/2026). A auditoria do aplicativo confere estes pontos na tela; o POLVO os implementa na aba Publicar, no painel de cada conta do TikTok.
+Fonte: [Content Sharing Guidelines](https://developers.tiktok.com/doc/content-sharing-guidelines), seção "Required UX Implementation in Your App" (página atualizada em 30/11/2026). A auditoria do aplicativo confere estes pontos na tela; o Octopus os implementa na aba Publicar, no painel de cada conta do TikTok.
 
-| Exigência | Como o TikTok descreve | No POLVO |
+| Exigência | Como o TikTok descreve | No Octopus |
 | --- | --- | --- |
 | Conta de destino | Mostrar o apelido (nickname) do criador | Painel por conta, com o apelido vindo de `creator_info` |
 | Conta impedida de postar agora | Interromper e pedir para tentar mais tarde | A conta sai do envio com o motivo |
@@ -1158,7 +1158,7 @@ Conferidos nas páginas oficiais pelos adaptadores de publicação (`apps/api/sr
 **TikTok**
 
 - Situação do post ([get video status](https://developers.tiktok.com/doc/content-posting-api-reference-get-video-status)): `data` traz `uploaded_bytes` e `downloaded_bytes`; `publicaly_available_post_id` é uma lista de inteiros de 64 bits (lida do texto bruto, para não arredondar); erros `invalid_publish_id` e `token_not_authorized_for_specified_publish_id` (400).
-- Post privado não recebe id público, e post público só depois da moderação. Nesses casos o POLVO guarda o `publish_id` (começa com `v_`) como identificador da entrega, e as métricas daquele post ficam indisponíveis.
+- Post privado não recebe id público, e post público só depois da moderação. Nesses casos o Octopus guarda o `publish_id` (começa com `v_`) como identificador da entrega, e as métricas daquele post ficam indisponíveis.
 - Transferência do arquivo ([media transfer guide](https://developers.tiktok.com/doc/content-posting-api-media-transfer-guide)): partes em sequência; 403 = `upload_url` vencida, 404 = tarefa de envio inexistente, 416 = intervalo errado; a resposta traz `Content-Range: bytes 0-{UPLOADED_BYTES}/{TOTAL}`. A página não diz se MB é 10^6 ou 2^20 (usado 10.000.000) nem os `Content-Type` aceitos.
 - Direct Post ([referência](https://developers.tiktok.com/doc/content-posting-api-reference-direct-post)): `brand_content_toggle` é obrigatório; `upload_url` vale 1 h.
 - Dados da conta ([creator info](https://developers.tiktok.com/doc/content-posting-api-reference-query-creator-info)): conta pública oferece `PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS` e `SELF_ONLY`; conta privada, `FOLLOWER_OF_CREATOR`, `MUTUAL_FOLLOW_FRIENDS` e `SELF_ONLY`; erros de negócio vêm com HTTP 200.
@@ -1167,7 +1167,7 @@ Conferidos nas páginas oficiais pelos adaptadores de publicação (`apps/api/sr
 **YouTube**
 
 - Envio retomável ([guia](https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol)): 308 sem `Range` = nada recebido; consultar uma sessão já concluída devolve a resposta final original; a validade da URI de sessão não é informada.
-- `videos.insert` ([referência](https://developers.google.com/youtube/v3/docs/videos/insert)): `paidProductPlacementDetails` é `part` aceito, mas `hasPaidProductPlacement` não aparece na lista de propriedades graváveis dessa página; o [histórico de revisões](https://developers.google.com/youtube/v3/revision_history) diz que vale para `videos.insert`. O POLVO envia o campo; **a conferir com conta real**.
+- `videos.insert` ([referência](https://developers.google.com/youtube/v3/docs/videos/insert)): `paidProductPlacementDetails` é `part` aceito, mas `hasPaidProductPlacement` não aparece na lista de propriedades graváveis dessa página; o [histórico de revisões](https://developers.google.com/youtube/v3/revision_history) diz que vale para `videos.insert`. O Octopus envia o campo; **a conferir com conta real**.
 - Recusa por `invalidTitle`/`invalidDescription` é erro de conteúdo, sem nova tentativa.
 - Link: `https://www.youtube.com/watch?v=<id>` nos dois destinos (não há formato oficial próprio para Shorts na API); `#Shorts` não é acrescentado ao texto.
 
@@ -1220,7 +1220,7 @@ O que cada rede fornece está em uma tabela só no código (`apps/api/src/provid
 - `subscriberCount` é arredondado para 3 algarismos significativos (e pode estar oculto, `hiddenSubscriberCount`): o ganho diário de canais grandes aparece em degraus.
 - **Cota:** com a cadência atual (de hora em hora no primeiro dia, a cada 6 h até o 7º dia e diária até `METRICS_COLLECT_DAYS`), cada vídeo custa cerca de 71 unidades de `videos.list` em 30 dias. Com 100 envios por dia, a coleta sozinha chega perto de 7.100 das 10.000 unidades diárias do projeto. Se a cota apertar, reduza `METRICS_COLLECT_DAYS` ou peça aumento ao Google.
 
-**Como o POLVO calcula**
+**Como o Octopus calcula**
 
 - A primeira coleta acontece 10 minutos depois de publicado; depois, nos múltiplos do intervalo contados da publicação (atraso não acumula).
 - Ganho do dia = acumulado de agora − soma dos ganhos dos dias anteriores. Um dia sem coleta aparece no dia da coleta seguinte; a soma sempre bate com o acumulado. Se a rede reduzir o acumulado (remoção de visualizações inválidas, por exemplo), o ganho do dia fica negativo.
@@ -1259,14 +1259,14 @@ Fontes: [page/videos](https://developers.facebook.com/docs/graph-api/reference/p
 
 Fontes: [webhooks-overview](https://developers.tiktok.com/doc/webhooks-overview), [webhooks-verification](https://developers.tiktok.com/doc/webhooks-verification), [webhooks-events](https://developers.tiktok.com/doc/webhooks-events), [track-post-status](https://developers.tiktok.com/docs/en/content-posting-api-track-post-status), [video-list](https://developers.tiktok.com/doc/tiktok-api-v2-video-list), [video-object](https://developers.tiktok.com/doc/tiktok-api-v2-video-object).
 
-O rascunho enviado (seção 8.9) só vira post quando a pessoa publica no aplicativo. O POLVO descobre o post por três caminhos; o primeiro que chegar vale e os outros não repetem nada (a troca `DRAFT_SENT → PUBLISHED` é condicional).
+O rascunho enviado (seção 8.9) só vira post quando a pessoa publica no aplicativo. O Octopus descobre o post por três caminhos; o primeiro que chegar vale e os outros não repetem nada (a troca `DRAFT_SENT → PUBLISHED` é condicional).
 
 - **(a) Consulta de situação**: `/v2/post/publish/status/fetch/`; se vier `publicaly_available_post_id`, a entrega vira publicada. Continua **NÃO VERIFICADO** se esse campo vem no fluxo de rascunho.
 - **(b) Webhook**: endereço `{APP_URL}/api/v1/webhooks/tiktok`, cadastrado no Developer Portal do aplicativo (precisa ser HTTPS). O aplicativo recebe todos os eventos; não há assinatura por evento. O TikTok espera resposta 200 imediata, reenvia por até 72 horas com espera crescente e entrega "pelo menos uma vez".
   - Corpo: `client_key`, `event`, `create_time`, `user_openid` e `content` (um TEXTO JSON).
   - Assinatura: cabeçalho `TikTok-Signature: t=<tempo>,s=<assinatura>`; a assinatura é o HMAC-SHA256 de `<tempo>.<corpo bruto>` com o `client_secret`. O exemplo oficial está em hexadecimal; a doc não fixa a codificação nem uma tolerância de tempo. **Decisão local**: aceitar até 73 h no passado (cobre os reenvios) e 5 min no futuro. **NÃO VERIFICADO** se o reenvio é assinado de novo.
   - Eventos usados: `post.publish.publicly_available` (`publish_id`, `post_id`: vira publicada), `post.publish.complete` (`publish_id`: adianta o acompanhamento; "um `publish_id` pode gerar mais de um post"), `post.publish.failed` (`publish_id`, `reason`), `post.publish.no_longer_publicaly_available` (`publish_id`, `post_id`: registra e adianta a coleta) e `authorization.removed` (`reason` de 0 a 5: a conexão passa a pedir reconexão). `post.publish.inbox_delivered` é ignorado. Em envios como rascunho, `publish_type` é `INBOX_SHARE`.
-  - A doc não diz o tipo de `post_id` nem traz exemplo de corpo. O POLVO lê o valor direto do texto, sem passar por número (ids acima de 2^53 perderiam dígitos).
+  - A doc não diz o tipo de `post_id` nem traz exemplo de corpo. O Octopus lê o valor direto do texto, sem passar por número (ids acima de 2^53 perderiam dígitos).
   - O aviso é ignorado se `client_key` não for o do aplicativo configurado. Avisos repetidos são reconhecidos pelo hash do corpo (guardado por 73 h).
 - **(c) Lista de vídeos** (reserva): `POST /v2/video/list/?fields=id,create_time,share_url,duration`, escopo `video.list` (o login já pede), `max_count` até 20, do mais novo para o mais antigo, só vídeos públicos. Usada só depois que a situação diz `PUBLISH_COMPLETE` sem id. O casamento é conservador: vídeo criado depois do envio, que não pertence a outra entrega, único candidato, nenhum outro rascunho pendente da mesma conta e duração igual (±2 s) à do arquivo. Em caso de dúvida não casa e segue acompanhando.
 - **Link do post**: `share_url` do objeto Video (aceito só em `https`). Sem ele, `https://www.tiktok.com/@{usuário}/video/{id}`; **NÃO VERIFICADO** em fonte oficial que esse formato seja estável.

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { NETWORKS } from '@polvo/shared';
+import { NETWORKS } from '@octopus/shared';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { parseQueueMessage, QUEUE_MESSAGE_SCHEMAS, type QueueMessage } from './messages.js';
 import {
@@ -33,10 +33,10 @@ describe('topologia do RabbitMQ', () => {
   });
 
   it('nomes reais levam o prefixo do ambiente; cada fila tem a sua fila morta', () => {
-    expect(workExchange('polvo')).toBe('polvo.trabalhos');
-    expect(deadExchange('polvo')).toBe('polvo.mortas');
-    expect(queueName('polvo', QUEUES.MEDIA_PROCESS)).toBe('polvo.midia.processar');
-    expect(deadQueueName('polvo', QUEUES.MEDIA_PROCESS)).toBe('polvo.midia.processar.morta');
+    expect(workExchange('octopus')).toBe('octopus.trabalhos');
+    expect(deadExchange('octopus')).toBe('octopus.mortas');
+    expect(queueName('octopus', QUEUES.MEDIA_PROCESS)).toBe('octopus.midia.processar');
+    expect(deadQueueName('octopus', QUEUES.MEDIA_PROCESS)).toBe('octopus.midia.processar.morta');
     expect(queueName('test-a', QUEUES.PUBLISH_TIKTOK)).toBe('test-a.publicar.tiktok');
     const all = QUEUE_NAMES.flatMap((queue) => [queueName('p', queue), deadQueueName('p', queue)]);
     expect(new Set(all).size).toBe(18);

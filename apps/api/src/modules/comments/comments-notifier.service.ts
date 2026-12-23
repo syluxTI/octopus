@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CommentStatus } from '@polvo/shared';
+import type { CommentStatus } from '@octopus/shared';
 import { RealtimeBus } from '../../infra/realtime/realtime-bus.js';
 
 /** Avisa a tela (evento `comment.updated`) de que um comentário chegou ou mudou de situação. Nunca lança. */

@@ -1,6 +1,6 @@
-# POLVO — publicação e operação
+# Octopus — publicação e operação
 
-Guia para quem vai colocar o POLVO no ar (o dono do produto, com ajuda técnica). Cobre as imagens Docker, a pilha
+Guia para quem vai colocar o Octopus no ar (o dono do produto, com ajuda técnica). Cobre as imagens Docker, a pilha
 completa local, a publicação no Railway, as variáveis, o armazenamento dos vídeos e a operação do dia a dia.
 
 **Como ler:** o que está escrito como fato foi conferido — na pilha local desta entrega (02/12/2026), na
@@ -40,7 +40,7 @@ Arquivos desta entrega:
 |---|---|
 | `apps/api/Dockerfile` | Imagem da API e do worker (uma imagem, três papéis) |
 | `apps/web/Dockerfile`, `apps/web/Caddyfile` | Imagem do front e a configuração do Caddy |
-| `deploy/docker/api-entrypoint.sh` | Comando `polvo` dentro da imagem da API (seção 2) |
+| `deploy/docker/api-entrypoint.sh` | Comando `octopus` dentro da imagem da API (seção 2) |
 | `docker-compose.yml`, `deploy/stack.env.example`, `scripts/stack.sh` | Pilha completa local (seção 3) |
 | `.railway/railway.ts` | O projeto do Railway como código (seção 4) |
 
@@ -49,8 +49,8 @@ Arquivos desta entrega:
 O contexto do build é sempre a **raiz do repositório**:
 
 ```bash
-./scripts/heavy.sh docker build -f apps/api/Dockerfile -t polvo-api:local .
-./scripts/heavy.sh docker build -f apps/web/Dockerfile -t polvo-web:local .
+./scripts/heavy.sh docker build -f apps/api/Dockerfile -t octopus-api:local .
+./scripts/heavy.sh docker build -f apps/web/Dockerfile -t octopus-web:local .
 ```
 
 - Node 24 (a linha exigida em `engines`), instalação pelo lockfile (`npm ci`), só dependências de produção na imagem
@@ -63,15 +63,15 @@ O contexto do build é sempre a **raiz do repositório**:
 - O processo principal é o `tini`, que repassa o `SIGTERM` ao Node: a API e o worker param de receber trabalho,
   terminam o que está em andamento e fecham banco, Redis e RabbitMQ. O código de saída 143 nesse caso é o normal.
 
-Comandos da imagem da API (`polvo` é o ponto de entrada):
+Comandos da imagem da API (`octopus` é o ponto de entrada):
 
 | Comando | O que faz |
 |---|---|
-| `polvo start` (padrão) | Sobe o processo no papel de `PROCESS_ROLE` (`api`, `worker` ou `all`) |
-| `polvo api` / `polvo worker` / `polvo all` | Sobe forçando o papel |
-| `polvo migrate` | `prisma migrate deploy` e termina |
-| `polvo bootstrap` | Cria a área de trabalho e o administrador iniciais (uma vez; nunca sobrescreve) e termina |
-| `polvo prepare` | `migrate` + `bootstrap`: a **etapa de pré-publicação**. Roda uma vez por publicação, nunca em cada réplica |
+| `octopus start` (padrão) | Sobe o processo no papel de `PROCESS_ROLE` (`api`, `worker` ou `all`) |
+| `octopus api` / `octopus worker` / `octopus all` | Sobe forçando o papel |
+| `octopus migrate` | `prisma migrate deploy` e termina |
+| `octopus bootstrap` | Cria a área de trabalho e o administrador iniciais (uma vez; nunca sobrescreve) e termina |
+| `octopus prepare` | `migrate` + `bootstrap`: a **etapa de pré-publicação**. Roda uma vez por publicação, nunca em cada réplica |
 
 `migrate`, `bootstrap` e `prepare` passam pela mesma validação de variáveis do processo principal: precisam de
 `APP_ENV`, `DATABASE_URL` e, em produção, das demais obrigatórias (inclusive `TRUST_PROXY`, a menos que
@@ -85,7 +85,7 @@ Para demonstrar ou conferir o sistema inteiro em contêineres, sem credenciais d
 ./scripts/stack.sh up          # constrói as imagens que faltarem, sobe tudo e espera ficar saudável
 ```
 
-Abra **http://127.0.0.1:8473** e entre com `admin@polvo.local`. A senha inicial está em `deploy/.env.stack`
+Abra **http://127.0.0.1:8473** e entre com `admin@octopus.local`. A senha inicial está em `deploy/.env.stack`
 (`ADMIN_INITIAL_PASSWORD`); o sistema pede a troca no primeiro acesso.
 
 - Na primeira vez o script cria `deploy/.env.stack` a partir de `deploy/stack.env.example` e preenche os segredos em
@@ -97,7 +97,7 @@ Abra **http://127.0.0.1:8473** e entre com `admin@polvo.local`. A senha inicial 
 - Os vídeos ficam em um volume compartilhado entre API e worker (`STORAGE_DRIVER=local`).
 - Só a porta do front é publicada, e só em `127.0.0.1`. Para outra porta: `WEB_PORT=8480 ./scripts/stack.sh up`
   (ou edite `WEB_PORT` no arquivo); o endereço do sistema (`APP_URL`) acompanha.
-- Tudo tem o prefixo `polvo-stack-` (contêineres, volumes, rede): não se mistura com o ambiente de desenvolvimento
+- Tudo tem o prefixo `octopus-stack-` (contêineres, volumes, rede): não se mistura com o ambiente de desenvolvimento
   (`polvo-dev-*`) nem com outros projetos.
 
 ```bash
@@ -124,7 +124,7 @@ as senhas antigas: use `./scripts/stack.sh destroy` e suba de novo.
 ### 4.1 Antes de começar
 
 - Conta no Railway e o repositório no GitHub, com o aplicativo do Railway autorizado a lê-lo.
-- Domínio próprio com HTTPS para o sistema (ex.: `polvo.seudominio.com.br`). As redes exigem domínio próprio nos
+- Domínio próprio com HTTPS para o sistema (ex.: `octopus.seudominio.com.br`). As redes exigem domínio próprio nos
   endereços de retorno do login (seção 7).
 - Na sua máquina: Node 24, a CLI do Railway **5.42.1 ou mais nova** e, para o bucket, a CLI da AWS (`aws`).
 - Os aplicativos das redes e a chave da IA podem vir depois: sem eles a rede aparece como "não configurada" e o
@@ -147,7 +147,7 @@ railway config apply               # aplica depois da sua confirmação
 O arquivo descreve: `Postgres`, `Redis`, `rabbitmq` (com volume), o bucket `videos`, e os serviços `api`, `worker` e
 `web` — cada um com Dockerfile, verificação de saúde, reinício em falha, tempo de encerramento e variáveis por
 referência (banco, Redis, RabbitMQ, bucket, nome interno da API). A API tem o comando de pré-publicação
-`polvo prepare`. Nenhum segredo está no arquivo.
+`octopus prepare`. Nenhum segredo está no arquivo.
 
 Antes do primeiro `plan`, edite **só** `REPOSITORIO` (e `RAMO`, se não for `main`).
 
@@ -169,7 +169,7 @@ Sem a CLI, o mesmo resultado sai pelo painel:
 | Origem | o repositório, raiz `/` | idem | idem |
 | Construtor | Dockerfile | Dockerfile | Dockerfile |
 | Caminho do Dockerfile | `apps/api/Dockerfile` | `apps/api/Dockerfile` | `apps/web/Dockerfile` |
-| Comando de pré-publicação | `polvo prepare` | — | — |
+| Comando de pré-publicação | `octopus prepare` | — | — |
 | Comando de início | (vazio: o da imagem) | (vazio) | (vazio) |
 | Caminho da saúde / tempo | `/api/v1/health/ready` / 180 s | `/health/ready` / 180 s | `/healthz` / 60 s |
 | Reinício | em falha, 10 tentativas | em falha, 10 | em falha, 10 |
@@ -230,7 +230,7 @@ domínio público. API e worker recebem `AMQP_URL` por referência à variável 
 **A conferir** na primeira publicação (nunca rodou no Railway): (1) depois de publicar o `rabbitmq` de novo, as filas
 continuam existindo (`RABBITMQ_NODENAME=rabbit@localhost` mantém o nome do nó, e com ele a pasta de dados, entre
 publicações); (2) a variável `AMQP_URL` aparece resolvida em `api` e `worker`. Plano B para (2): definir `AMQP_URL`
-à mão nos dois serviços, como `amqp://polvo:<senha>@rabbitmq.railway.internal:5672`.
+à mão nos dois serviços, como `amqp://octopus:<senha>@rabbitmq.railway.internal:5672`.
 
 ### 4.5 Bucket dos vídeos
 
@@ -249,7 +249,7 @@ endereços de retorno do login das redes.
 ### 4.7 Primeira publicação e primeiro acesso
 
 1. Ordem: `Postgres`, `Redis` e `rabbitmq` no ar → `api` → `worker` → `web`.
-2. Na `api`, a pré-publicação (`polvo prepare`) aplica as migrations e roda o bootstrap, que cria **uma única vez** a
+2. Na `api`, a pré-publicação (`octopus prepare`) aplica as migrations e roda o bootstrap, que cria **uma única vez** a
    área de trabalho (`WORKSPACE_NAME`) e o administrador (`ADMIN_EMAIL` + `ADMIN_INITIAL_PASSWORD`). Se ela falhar, a
    publicação não prossegue e a versão anterior continua no ar. O motivo aparece nos logs da publicação.
 3. Abra `https://<domínio>`, entre com o e-mail e a senha inicial. O sistema **obriga a trocar a senha** antes de
@@ -323,10 +323,10 @@ definir no Railway. Variáveis sem valor usam o padrão.
 | `NODE_ENV` | Já vem `production` na imagem | já definida | `production` |
 | `PROCESS_ROLE` | `api`, `worker` ou `all` | **obrigatória** (uma por serviço) | `api` / `worker` |
 | `PORT`, `HOST` | Onde o processo escuta (no worker, a porta de saúde) | fixas | `3433`, `::` |
-| `APP_URL` | Endereço público do sistema, sem barra no fim. CSRF e retorno do login das redes | **obrigatória**, `https` | `https://polvo.seudominio.com.br` |
+| `APP_URL` | Endereço público do sistema, sem barra no fim. CSRF e retorno do login das redes | **obrigatória**, `https` | `https://octopus.seudominio.com.br` |
 | `TRUST_PROXY` | Quantos proxies ficam à frente da API | **obrigatória** na `api` | `1` (seção 4.8) |
 | `COOKIE_SECURE` | Cookie de sessão só por HTTPS | **obrigatória**, `true` | `true` |
-| `APP_NAME` | Nome mostrado na interface | opcional | `POLVO` |
+| `APP_NAME` | Nome mostrado na interface | opcional | `Octopus` |
 | `CORS_ORIGINS` | Só desenvolvimento; ignorada em produção | não use | — |
 | `JSON_BODY_LIMIT` | Maior corpo JSON aceito | opcional | `2mb` |
 | `LOG_LEVEL` | `fatal` a `trace`, ou `silent` | opcional | `info` |
@@ -339,9 +339,9 @@ definir no Railway. Variáveis sem valor usam o padrão.
 | `DATABASE_URL` | PostgreSQL | **obrigatória** (referência) | `${{Postgres.DATABASE_URL}}` |
 | `DATABASE_POOL_MAX` | Conexões por processo | opcional | `10` |
 | `REDIS_URL` | Redis | **obrigatória** (referência) | `${{Redis.REDIS_URL}}` |
-| `REDIS_PREFIX` | Prefixo das chaves e canais | opcional | `polvo` |
+| `REDIS_PREFIX` | Prefixo das chaves e canais | opcional | `octopus` |
 | `AMQP_URL` | RabbitMQ | **obrigatória** (referência) | `${{rabbitmq.AMQP_URL}}` |
-| `AMQP_PREFIX` | Prefixo das filas | opcional | `polvo` |
+| `AMQP_PREFIX` | Prefixo das filas | opcional | `octopus` |
 
 **Segredos, sessão e limites**
 
@@ -440,7 +440,7 @@ log o código e o `state` do login das redes, o token CSRF, os cookies e o ender
 
 - API e worker são serviços separados e precisam enxergar os mesmos arquivos. A API se recusa a subir com
   `STORAGE_DRIVER=local` nesse arranjo.
-- **Instagram:** a rede *busca* o vídeo em um endereço público. O POLVO entrega um endereço assinado e temporário
+- **Instagram:** a rede *busca* o vídeo em um endereço público. O Octopus entrega um endereço assinado e temporário
   (1 hora) do bucket. Com armazenamento local a entrega falha com a explicação. Detalhes em `docs/integracoes.md` §1.2.
 
 **Armazenamento gratuito e retenção (decisão de 22/12/2026).** O `.railway/railway.ts` define
@@ -455,7 +455,7 @@ pode ser reproduzido nem reutilizado. O uso aparece para o Admin em Configuraç�
 | Cloudflare R2 | 10 GB; saída gratuita | Exige forma de pagamento cadastrada para ativar. `S3_ENDPOINT=https://<conta>.r2.cloudflarestorage.com`, `S3_REGION=auto` |
 | Bucket do Railway | não (cobrado por uso) | Crie no painel e copie as credenciais para as variáveis compartilhadas |
 
-**CORS automático.** Ao subir, a API confere o CORS do bucket e acrescenta a regra do POLVO (origem `APP_URL`,
+**CORS automático.** Ao subir, a API confere o CORS do bucket e acrescenta a regra do Octopus (origem `APP_URL`,
 métodos `PUT`, `GET` e `HEAD`). Se o provedor recusar, o log da API traz um aviso com a regra para criar à mão — o
 comando abaixo continua valendo como plano B. Olhe o log da API na primeira subida.
 
@@ -479,7 +479,7 @@ AWS_ACCESS_KEY_ID=<ACCESS_KEY_ID> AWS_SECRET_ACCESS_KEY=<SECRET_ACCESS_KEY> \
   --cors-configuration '{
     "CORSRules": [
       {
-        "AllowedOrigins": ["https://polvo.seudominio.com.br"],
+        "AllowedOrigins": ["https://octopus.seudominio.com.br"],
         "AllowedMethods": ["PUT"],
         "AllowedHeaders": ["*"],
         "MaxAgeSeconds": 3000
@@ -491,7 +491,7 @@ AWS_ACCESS_KEY_ID=<ACCESS_KEY_ID> AWS_SECRET_ACCESS_KEY=<SECRET_ACCESS_KEY> \
 `AllowedOrigins` é exatamente a `APP_URL`. Só `PUT`: é o único pedido que o navegador faz direto ao bucket com
 verificação de origem (a conferência das partes é feita pela API). Mudou o domínio? Rode de novo.
 
-**Envios incompletos (segunda barreira).** O POLVO já descarta o envio que não é concluído em
+**Envios incompletos (segunda barreira).** O Octopus já descarta o envio que não é concluído em
 `MEDIA_UPLOAD_TTL_HOURS` (24 h; rotina `media.uploads.cleanup` do worker) e limita os envios abertos por área
 (`MEDIA_MAX_OPEN_UPLOADS`). Como segunda barreira, configure no bucket uma
 regra de ciclo de vida que **aborte envios em partes incompletos** depois de alguns dias — mais que o prazo da API
@@ -528,7 +528,7 @@ mostra o endereço pronto de cada rede, com um botão para copiar:
 | YouTube | `https://<domínio>/api/v1/oauth/youtube/callback` | Google Cloud, cliente OAuth "aplicação web" — §4.1 |
 
 **Aviso do TikTok (webhook).** No aplicativo do TikTok, cadastre também o endereço de avisos
-`https://<domínio>/api/v1/webhooks/tiktok`: é por ele que o POLVO fica sabendo, na hora, que o rascunho virou post
+`https://<domínio>/api/v1/webhooks/tiktok`: é por ele que o Octopus fica sabendo, na hora, que o rascunho virou post
 público. A assinatura de cada aviso é conferida com o segredo do aplicativo gravado em Configurações → Integrações.
 
 **Páginas públicas para os formulários das plataformas:** `https://<domínio>/privacidade`,
@@ -556,7 +556,7 @@ o sistema monta a partir de `APP_URL`.
   primeiro acrescente (coluna/tabela nova), publique o código que usa, e só depois remova o que ficou velho.
 - **Reverter:** serviço → Deployments → *Rollback*. Reverter o código **não desfaz migrations**: para voltar o
   banco, restaure uma cópia (seção 10) ou publique uma migration corretiva.
-- Nunca rode `prisma migrate dev` nem `migrate reset` contra produção; só `polvo migrate` (`migrate deploy`).
+- Nunca rode `prisma migrate dev` nem `migrate reset` contra produção; só `octopus migrate` (`migrate deploy`).
 - Mudou `.railway/railway.ts`? `railway config plan`, leia, `railway config apply`.
 - Na pilha local: `./scripts/stack.sh build && ./scripts/stack.sh up` (o preparo aplica as migrations novas).
 
@@ -568,7 +568,7 @@ o sistema monta a partir de `APP_URL`.
   monta um volume novo no lugar do original (que é mantido, desmontado), fica como mudança pendente até você
   publicar, e só vale dentro do mesmo projeto e ambiente. **A conferir** no painel se o seu plano inclui as cópias.
 - **Cópia fora do Railway** (recomendada, porque a cópia acima mora no mesmo projeto):
-  `pg_dump "<endereço público do banco>" -Fc -f polvo-AAAA-MM-DD.dump`. **A conferir** no painel do `Postgres` como
+  `pg_dump "<endereço público do banco>" -Fc -f octopus-AAAA-MM-DD.dump`. **A conferir** no painel do `Postgres` como
   ligar o acesso público e qual é o endereço; desligue depois de usar.
 - **Teste a restauração** em outro ambiente pelo menos uma vez. Cópia nunca restaurada não é cópia.
 - **A chave de cifra faz parte da cópia.** Os tokens das redes estão cifrados no banco: sem a
@@ -576,7 +576,7 @@ o sistema monta a partir de `APP_URL`.
   cofre de senhas, não junto do banco.
 - **Vídeos:** seção 6.
 - **Filas:** não precisam de cópia. O que está agendado mora no banco; a fila é só o transporte.
-- Pilha local: `docker exec polvo-stack-db pg_dump -U polvo -Fc polvo > polvo.dump`.
+- Pilha local: `docker exec octopus-stack-db pg_dump -U octopus -Fc octopus > octopus.dump`.
 
 ## 11. O que observar
 
@@ -590,14 +590,14 @@ o sistema monta a partir de `APP_URL`.
 | Erros | logs de `api` e `worker` (JSON; nível 50 = erro) | sem repetição |
 | Contas | aba Conexões | nenhuma "expirada" |
 
-- **Filas** (com o prefixo `polvo.`): `publicar.instagram`, `publicar.facebook`, `publicar.tiktok`,
+- **Filas** (com o prefixo `octopus.`): `publicar.instagram`, `publicar.facebook`, `publicar.tiktok`,
   `publicar.youtube`, `midia.processar`, `metricas.coletar`, `tokens.renovar` — cada uma com a sua `.morta`.
 - **Fila morta com mensagem** = algo falhou sem tratamento. Nada é descartado em silêncio: a mensagem fica lá para
   análise. Olhe os logs do worker no mesmo horário antes de mexer.
 - **Fila crescendo com consumidor zero** = worker fora do ar ou sem conexão com o RabbitMQ.
 - **Entrega "aguardando liberação"** não é erro: a rede atingiu o limite do dia para aquele perfil e a entrega volta
   sozinha.
-- Na pilha local: `docker exec polvo-stack-rabbit rabbitmqctl -q list_queues name messages consumers`. No Railway,
+- Na pilha local: `docker exec octopus-stack-rabbit rabbitmqctl -q list_queues name messages consumers`. No Railway,
   pela CLI: `railway ssh -s rabbitmq -- rabbitmqctl -q list_queues name messages consumers` (sintaxe da documentação
   oficial; **a conferir**, não foi executado nesta entrega). O painel do RabbitMQ (porta 15672) não é exposto.
 - O Railway confere a saúde só no início de cada publicação, não continuamente. Para ser avisado de queda, use um
@@ -646,7 +646,7 @@ O que depende de uma conta do Railway e não pôde ser conferido nesta entrega:
 2. **RabbitMQ no Railway:** persistência das filas entre publicações (4.4).
 3. **Verificação de saúde no `worker`** (serviço sem domínio público): se o Railway recusar, tire o caminho de saúde
    do worker; ele continua funcionando.
-4. **Como o Railway executa o comando de pré-publicação** (por shell ou direto): `polvo prepare` foi escrito para
+4. **Como o Railway executa o comando de pré-publicação** (por shell ou direto): `octopus prepare` foi escrito para
    funcionar nos dois casos, mas só a primeira publicação confirma.
 5. **IP do cliente:** endereços da borda e se ela sobrescreve `X-Real-IP` (4.8).
 6. **HTTP/2 no endereço do bucket** (4.8).

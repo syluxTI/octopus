@@ -1,4 +1,4 @@
-import { COMMENT_NETWORKS, idSchema, type CommentNetwork, type CommentStatus } from '@polvo/shared';
+import { COMMENT_NETWORKS, idSchema, type CommentNetwork, type CommentStatus } from '@octopus/shared';
 import { PATHS } from '@/app/paths';
 
 /**

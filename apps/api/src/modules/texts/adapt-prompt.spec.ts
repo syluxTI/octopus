@@ -1,4 +1,4 @@
-import { DESTINATION_RULES, DESTINATIONS, type Destination } from '@polvo/shared';
+import { DESTINATION_RULES, DESTINATIONS, type Destination } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import {
   type AdaptContext,

@@ -7,7 +7,7 @@ import {
   type DashboardQuery,
   type Destination,
   type Profile,
-} from '@polvo/shared';
+} from '@octopus/shared';
 
 /**
  * Filtros do Dashboard (RF-02, RF-04) e a tradução deles para o endereço e para a consulta da API.

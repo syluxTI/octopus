@@ -1,4 +1,4 @@
-import { appDay } from '@polvo/shared';
+import { appDay } from '@octopus/shared';
 import { Clapperboard, Plus, SearchX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -22,7 +22,7 @@ import { LIBRARY_PAGE_SIZE, useLibraryList, useLibraryProfiles } from '../querie
 import { useSearchText } from '../use-search-text';
 
 const INTRO =
-  'Tudo o que já foi enviado pelo POLVO: em que perfis cada vídeo foi publicado ou agendado, com o link de cada post.';
+  'Tudo o que já foi enviado pelo Octopus: em que perfis cada vídeo foi publicado ou agendado, com o link de cada post.';
 
 const GRID = 'grid gap-cards lg:grid-cols-2 2xl:grid-cols-3';
 

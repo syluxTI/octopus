@@ -222,7 +222,7 @@ export class S3StorageDriver implements StorageDriver {
 
   async downloadToTempFile(key: string): Promise<TempFile> {
     const segments = parseStorageKey(key);
-    const dir = path.join(os.tmpdir(), `polvo-${randomUUID()}`);
+    const dir = path.join(os.tmpdir(), `octopus-${randomUUID()}`);
     const cleanup = (): Promise<void> => rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
     try {
@@ -387,8 +387,8 @@ export class S3StorageDriver implements StorageDriver {
 
   /**
    * Garante a regra de CORS do envio direto. Lê a configuração do bucket: se alguma regra já atende, não mexe;
-   * senão ACRESCENTA a regra do POLVO (as regras de quem administra o bucket são mantidas; uma regra antiga do
-   * próprio POLVO, de outra origem, é trocada). Provedores que não deixam gravar por aqui (chave sem permissão de
+   * senão ACRESCENTA a regra do Octopus (as regras de quem administra o bucket são mantidas; uma regra antiga do
+   * próprio Octopus, de outra origem, é trocada). Provedores que não deixam gravar por aqui (chave sem permissão de
    * configuração do bucket, MinIO comunitário) caem na pré-verificação: se o navegador já passa, está pronto.
    */
   async ensureBrowserUploadAccess(origins: string[]): Promise<BrowserUploadAccess> {
@@ -435,8 +435,8 @@ export class S3StorageDriver implements StorageDriver {
         this.client,
         new UploadPartCommand({
           Bucket: this.bucket,
-          Key: 'polvo-cors-check/probe.bin',
-          UploadId: 'polvo-cors-check',
+          Key: 'octopus-cors-check/probe.bin',
+          UploadId: 'octopus-cors-check',
           PartNumber: 1,
         }),
         { expiresIn: 60 },
@@ -474,7 +474,7 @@ function corsRuleCovers(rule: CORSRule, origin: string): boolean {
   );
 }
 
-/** Regra gravada por uma subida anterior do POLVO (igual à atual em tudo, menos nas origens). */
+/** Regra gravada por uma subida anterior do Octopus (igual à atual em tudo, menos nas origens). */
 function isOwnCorsRule(rule: CORSRule, own: BrowserUploadCorsRule): boolean {
   const same = (a: string[] | undefined, b: string[]): boolean =>
     (a ?? []).length === b.length && b.every((item) => (a ?? []).includes(item));

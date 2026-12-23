@@ -1,4 +1,4 @@
-import { DESTINATION_LABELS, type PublicationMode, type PublicationTarget } from '@polvo/shared';
+import { DESTINATION_LABELS, type PublicationMode, type PublicationTarget } from '@octopus/shared';
 import { ExternalLink, Info, RotateCcw } from 'lucide-react';
 import { memo, useId, useState } from 'react';
 import { Link } from 'react-router';

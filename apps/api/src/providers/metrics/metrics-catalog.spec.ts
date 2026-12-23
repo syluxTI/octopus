@@ -1,4 +1,4 @@
-import { DESTINATIONS } from '@polvo/shared';
+import { DESTINATIONS } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import {
   maskPostMetrics,

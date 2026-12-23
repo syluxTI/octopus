@@ -1,4 +1,4 @@
-import { DESTINATION_RULES } from '@polvo/shared';
+import { DESTINATION_RULES } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { AI_MAX_TOKENS } from './adapt-prompt.js';
 import {

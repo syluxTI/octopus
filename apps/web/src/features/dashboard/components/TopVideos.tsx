@@ -1,4 +1,4 @@
-import { DESTINATION_LABELS, type DashboardTopVideos, type TopVideo } from '@polvo/shared';
+import { DESTINATION_LABELS, type DashboardTopVideos, type TopVideo } from '@octopus/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useId } from 'react';
 import { Link } from 'react-router';

@@ -1,4 +1,4 @@
-import { APP_TIMEZONE } from '@polvo/shared';
+import { APP_TIMEZONE } from '@octopus/shared';
 import { ProviderError } from '../../providers/provider.types.js';
 
 /** Funções puras do envio: mensagem de erro segura, espera crescente, janelas de limite e horários. */

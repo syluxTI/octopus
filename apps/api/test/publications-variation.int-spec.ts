@@ -7,7 +7,7 @@ import {
   type PublicationDetail,
   publicationDetailSchema,
   validateDestinationText,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { MediaAsset } from '../src/generated/prisma/client.js';
 import { PublicationStateService } from '../src/modules/publications/publication-state.service.js';
@@ -115,9 +115,9 @@ const versions =
           wantsTitle(params)
             ? {
                 title: `${tag} ${key} título ${destinationOf(params)}`,
-                body: `${tag} ${key} de ${destinationOf(params)} #polvo`,
+                body: `${tag} ${key} de ${destinationOf(params)} #octopus`,
               }
-            : { body: `${tag} ${key} de ${destinationOf(params)} #polvo` },
+            : { body: `${tag} ${key} de ${destinationOf(params)} #octopus` },
         ]),
       ),
     );
@@ -128,7 +128,7 @@ const apiError = (status: number, type: string, message: string): Error =>
 const text = (destination: Destination, extra: Record<string, unknown> = {}) => ({
   destination,
   title: destination.startsWith('YOUTUBE') ? `Título ${destination}` : null,
-  body: `Legenda para ${destination} #polvo`,
+  body: `Legenda para ${destination} #octopus`,
   ...extra,
 });
 
@@ -221,7 +221,7 @@ describe('decisão P2: variação por perfil e intervalo entre perfis', () => {
       expect(requestedKeys(facebookCall.params)).toEqual(['v1', 'v2']);
       expect(wantsTitle(facebookCall.params)).toBe(false);
       // O modelo recebe o texto FINAL do destino (não o texto-base) e o teto de tempo configurado.
-      expect(userOf(facebookCall.params)).toContain('Legenda para FACEBOOK_REELS #polvo');
+      expect(userOf(facebookCall.params)).toContain('Legenda para FACEBOOK_REELS #octopus');
       expect(userOf(facebookCall.params)).not.toContain('Texto-base do lançamento');
       expect(facebookCall.options.timeoutMs).toBe(30_000);
       const youtubeCall = fake.calls.find((call) => destinationOf(call.params) === 'YOUTUBE_SHORTS')!;
@@ -233,20 +233,20 @@ describe('decisão P2: variação por perfil e intervalo entre perfis', () => {
       expect(targetOf(publication, facebook.profiles[0]!.id).text).toBeNull();
       expect(targetOf(publication, facebook.profiles[1]!.id).text).toEqual({
         title: null,
-        body: 'Versão v1 de FACEBOOK_REELS #polvo',
+        body: 'Versão v1 de FACEBOOK_REELS #octopus',
       });
       expect(targetOf(publication, facebook.profiles[2]!.id).text).toEqual({
         title: null,
-        body: 'Versão v2 de FACEBOOK_REELS #polvo',
+        body: 'Versão v2 de FACEBOOK_REELS #octopus',
       });
       expect(targetOf(publication, youtubeA.profile.id).text).toBeNull();
       expect(targetOf(publication, youtubeB.profile.id).text).toEqual({
         title: 'Versão v1 título YOUTUBE_SHORTS',
-        body: 'Versão v1 de YOUTUBE_SHORTS #polvo',
+        body: 'Versão v1 de YOUTUBE_SHORTS #octopus',
       });
       // O texto do destino continua sendo o que a pessoa aprovou.
       expect(publication.texts.find((entry) => entry.destination === 'FACEBOOK_REELS')!.body).toBe(
-        'Legenda para FACEBOOK_REELS #polvo',
+        'Legenda para FACEBOOK_REELS #octopus',
       );
 
       const rows = await ctx.prisma.publicationTarget.findMany({ where: { publicationId: publication.id } });
@@ -254,11 +254,11 @@ describe('decisão P2: variação por perfil e intervalo entre perfis', () => {
       expect(row(facebook.profiles[0]!.id)).toMatchObject({ textTitle: null, textBody: null });
       expect(row(facebook.profiles[2]!.id)).toMatchObject({
         textTitle: null,
-        textBody: 'Versão v2 de FACEBOOK_REELS #polvo',
+        textBody: 'Versão v2 de FACEBOOK_REELS #octopus',
       });
       expect(row(youtubeB.profile.id)).toMatchObject({
         textTitle: 'Versão v1 título YOUTUBE_SHORTS',
-        textBody: 'Versão v1 de YOUTUBE_SHORTS #polvo',
+        textBody: 'Versão v1 de YOUTUBE_SHORTS #octopus',
       });
       const stored = await ctx.prisma.publication.findUniqueOrThrow({ where: { id: publication.id } });
       expect(stored.varyTextPerProfile).toBe(true);
@@ -304,7 +304,7 @@ describe('decisão P2: variação por perfil e intervalo entre perfis', () => {
     });
 
     it('versão fora das regras é encaixada; versão vazia ou igual ao original cai no texto do destino', async () => {
-      const tooLong = `${'Frase bem comprida para estourar o limite. '.repeat(80)}#polvo`;
+      const tooLong = `${'Frase bem comprida para estourar o limite. '.repeat(80)}#octopus`;
       expect(validateDestinationText('FACEBOOK_REELS', { title: null, body: tooLong })).not.toEqual([]);
       fake.enqueue(aiMessage({ v1: { body: tooLong }, v2: { body: '   ' } }));
       const response = await user.client.post('/publications').send(facebookBody()).expect(201);
@@ -319,9 +319,9 @@ describe('decisão P2: variação por perfil e intervalo entre perfis', () => {
       expect(targetOf(publication, facebook.profiles[0]!.id).text).toBeNull();
 
       // YouTube: sem título, o ajuste tira um da primeira linha; versão idêntica ao texto do destino não é gravada.
-      fake.enqueue(aiMessage({ v1: { title: '', body: 'Abertura diferente\nResto da descrição #polvo' } }));
+      fake.enqueue(aiMessage({ v1: { title: '', body: 'Abertura diferente\nResto da descrição #octopus' } }));
       fake.enqueue(
-        aiMessage({ v1: { title: 'Título YOUTUBE_VIDEO', body: 'Legenda para YOUTUBE_VIDEO #polvo' } }),
+        aiMessage({ v1: { title: 'Título YOUTUBE_VIDEO', body: 'Legenda para YOUTUBE_VIDEO #octopus' } }),
       );
       const youtubeBody = (destination: Destination) => ({
         items: [{ mediaAssetId: video.id, baseText: 'Texto-base', texts: [text(destination)] }],
@@ -332,7 +332,7 @@ describe('decisão P2: variação por perfil e intervalo entre perfis', () => {
       const shorts = await user.client.post('/publications').send(youtubeBody('YOUTUBE_SHORTS')).expect(201);
       expect(
         targetOf((shorts.body as CreatePublicationsResponse).publications[0]!, youtubeB.profile.id).text,
-      ).toEqual({ title: 'Abertura diferente', body: 'Abertura diferente\nResto da descrição #polvo' });
+      ).toEqual({ title: 'Abertura diferente', body: 'Abertura diferente\nResto da descrição #octopus' });
       const common = await user.client.post('/publications').send(youtubeBody('YOUTUBE_VIDEO')).expect(201);
       expect(
         targetOf((common.body as CreatePublicationsResponse).publications[0]!, youtubeB.profile.id).text,
@@ -428,21 +428,21 @@ describe('decisão P2: variação por perfil e intervalo entre perfis', () => {
       fake.defaultReply = versions('Nova');
       const response = await user.client
         .patch(`/publications/${created.id}`)
-        .send({ texts: [text('FACEBOOK_REELS', { body: 'Legenda nova do Facebook #polvo' })] })
+        .send({ texts: [text('FACEBOOK_REELS', { body: 'Legenda nova do Facebook #octopus' })] })
         .expect(200);
       const body = publicationDetailSchema.parse(response.body);
 
       expect(fake.calls).toHaveLength(1);
       expect(destinationOf(fake.calls[0]!.params)).toBe('FACEBOOK_REELS');
-      expect(userOf(fake.calls[0]!.params)).toContain('Legenda nova do Facebook #polvo');
+      expect(userOf(fake.calls[0]!.params)).toContain('Legenda nova do Facebook #octopus');
       expect(targetOf(body, facebook.profiles[0]!.id).text).toBeNull();
       expect(targetOf(body, facebook.profiles[1]!.id).text).toEqual({
         title: null,
-        body: 'Nova v1 de FACEBOOK_REELS #polvo',
+        body: 'Nova v1 de FACEBOOK_REELS #octopus',
       });
-      expect(targetOf(body, facebook.profiles[2]!.id).text!.body).toBe('Nova v2 de FACEBOOK_REELS #polvo');
+      expect(targetOf(body, facebook.profiles[2]!.id).text!.body).toBe('Nova v2 de FACEBOOK_REELS #octopus');
       // O YouTube não foi tocado: continua com a versão da criação.
-      expect(targetOf(body, youtubeB.profile.id).text!.body).toBe('Versão v1 de YOUTUBE_SHORTS #polvo');
+      expect(targetOf(body, youtubeB.profile.id).text!.body).toBe('Versão v1 de YOUTUBE_SHORTS #octopus');
       const [audit] = await ctx.prisma.auditLog.findMany({
         where: { action: 'publication.updated', entityId: created.id },
       });

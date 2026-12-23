@@ -1,4 +1,4 @@
-import { NETWORKS, type Block, type Connection, type Network } from '@polvo/shared';
+import { NETWORKS, type Block, type Connection, type Network } from '@octopus/shared';
 import { Ellipsis, Pencil, Trash2 } from 'lucide-react';
 import { useId } from 'react';
 import {

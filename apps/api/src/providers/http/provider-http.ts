@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { NETWORK_LABELS, type Network } from '@polvo/shared';
+import { NETWORK_LABELS, type Network } from '@octopus/shared';
 import { ProviderError } from '../provider.types.js';
 import { parseJsonSafe } from './json.js';
 

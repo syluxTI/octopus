@@ -1,5 +1,5 @@
 /**
- * Tempo no POLVO (RNF-05): datas gravadas e trafegadas em UTC; tudo que o usuário vê, agenda e agrupa por
+ * Tempo no Octopus (RNF-05): datas gravadas e trafegadas em UTC; tudo que o usuário vê, agenda e agrupa por
  * "dia" é no horário de Brasília. Funções puras, sem dependência de Node ou de navegador (usam Intl).
  */
 

@@ -33,10 +33,10 @@ describe('páginas públicas exigidas pelas plataformas', () => {
       'href',
       'mailto:privacidade@exemplo.com.br',
     );
-    expect(screen.getByRole('link', { name: 'https://polvo.exemplo.com.br' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'https://octopus.exemplo.com.br' })).toBeInTheDocument();
     expect(where(app)).toBe(route);
     expect(sessionAsked).toBe(false);
-    expect(document.title).toBe(`${title} · POLVO`);
+    expect(document.title).toBe(`${title} · Octopus`);
     // os três links no rodapé
     const footer = screen.getByRole('navigation', { name: 'Privacidade e termos' });
     expect(within(footer).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
@@ -50,7 +50,7 @@ describe('páginas públicas exigidas pelas plataformas', () => {
     server.use(http.get(`*${API}/public/legal`, () => apiError(401, 'UNAUTHENTICATED', 'Sessão expirada.')));
     const app = open('/privacidade');
     expect(await screen.findByText('Não foi possível carregar os dados de contato')).toBeInTheDocument();
-    window.dispatchEvent(new Event('polvo:unauthorized'));
+    window.dispatchEvent(new Event('octopus:unauthorized'));
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(where(app)).toBe('/privacidade');
     // o texto continua legível, com o nome do sistema
@@ -100,7 +100,7 @@ describe('páginas públicas exigidas pelas plataformas', () => {
     open('/exclusao-de-dados');
     await waitFor(() => expect(document.querySelector('[data-part="company"]')).toBeInTheDocument());
     expect(document.querySelector('[data-part="contact-missing"]')).toHaveTextContent(
-      'fale com a pessoa que administra a sua conta no POLVO',
+      'fale com a pessoa que administra a sua conta no Octopus',
     );
     expect(screen.queryByRole('link', { name: /@/ })).not.toBeInTheDocument();
   });

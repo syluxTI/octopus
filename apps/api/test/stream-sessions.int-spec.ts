@@ -1,6 +1,6 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { CSRF_HEADER, type SessionResponse, STREAM_WORKSPACE_PARAM } from '@polvo/shared';
+import { CSRF_HEADER, type SessionResponse, STREAM_WORKSPACE_PARAM } from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RealtimeBus } from '../src/infra/realtime/realtime-bus.js';
 import { STREAM_MAX_CONNECTIONS_PER_USER, StreamService } from '../src/modules/system/stream.service.js';

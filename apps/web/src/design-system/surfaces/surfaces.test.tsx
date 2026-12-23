@@ -64,18 +64,18 @@ describe('superfícies', () => {
 });
 
 describe('Logo', () => {
-  it('marca original em SVG com o nome POLVO como texto alternativo', () => {
+  it('marca original em SVG com o nome Octopus como texto alternativo', () => {
     const { container } = render(<Logo />);
-    const logo = screen.getByRole('img', { name: 'POLVO' });
+    const logo = screen.getByRole('img', { name: 'Octopus' });
     expect(logo.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(logo).toHaveTextContent('POLVO');
+    expect(logo).toHaveTextContent('Octopus');
     expect(container.querySelector('image, img')).toBeNull();
   });
 
   it('variante só com o símbolo', () => {
     render(<Logo variant="mark" />);
-    const logo = screen.getByRole('img', { name: 'POLVO' });
+    const logo = screen.getByRole('img', { name: 'Octopus' });
     expect(logo.querySelector('svg')).toBeInTheDocument();
-    expect(logo).not.toHaveTextContent('POLVO');
+    expect(logo).not.toHaveTextContent('Octopus');
   });
 });

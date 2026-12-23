@@ -17,7 +17,7 @@ const IG_ID = '17841400000000001';
 const CONTAINER = '17889600000000002';
 const MEDIA_ID = '17920200000000003';
 const PERMALINK = 'https://www.instagram.com/reel/Cabc123/';
-const VIDEO_URL = 'https://arquivos.polvo.teste/videos/abc.mp4?assinatura=xyz';
+const VIDEO_URL = 'https://arquivos.octopus.teste/videos/abc.mp4?assinatura=xyz';
 
 const ROUTE = {
   create: `POST /v27.0/${IG_ID}/media`,
@@ -61,7 +61,7 @@ function setup(
     destination: 'INSTAGRAM_REELS',
     credentials: { profileExternalId: IG_ID },
     options: { shareToFeed: false },
-    text: { title: null, body: '  Legenda do Reel #polvo  ' },
+    text: { title: null, body: '  Legenda do Reel #octopus  ' },
     state: options.state ?? null,
     ...(options.media ? { media: options.media } : {}),
   });
@@ -99,7 +99,7 @@ describe('InstagramPublishAdapter', () => {
     expect(create.json).toEqual({
       media_type: 'REELS',
       video_url: VIDEO_URL,
-      caption: 'Legenda do Reel #polvo',
+      caption: 'Legenda do Reel #octopus',
       share_to_feed: false,
     });
     expect(session.media.publicUrlTtls).toEqual([3600]);

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ROLE_GROUPS, type SessionResponse } from '@polvo/shared';
+import { ROLE_GROUPS, type SessionResponse } from '@octopus/shared';
 import type { Request, Response } from 'express';
 import { ZodResponse } from 'nestjs-zod';
 import type { AuthContext } from '../../common/auth/auth.types.js';

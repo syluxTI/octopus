@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- o corpo das respostas do supertest é `any` */
-import { blockListResponseSchema, connectionSchema } from '@polvo/shared';
+import { blockListResponseSchema, connectionSchema } from '@octopus/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppConfig } from '../src/config/app-config.js';
 import { AmqpService } from '../src/infra/amqp/amqp.service.js';

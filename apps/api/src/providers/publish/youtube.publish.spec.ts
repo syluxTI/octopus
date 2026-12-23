@@ -91,7 +91,7 @@ function setup(
     destination: extra.destination ?? 'YOUTUBE_SHORTS',
     credentials: { profileExternalId: 'UC-canal-1' },
     media: extra.media ?? fakeMedia({ sizeBytes: SIZE }),
-    text: extra.text ?? { title: '  Título do vídeo  ', body: 'Descrição do vídeo\n#polvo' },
+    text: extra.text ?? { title: '  Título do vídeo  ', body: 'Descrição do vídeo\n#octopus' },
     options: extra.options ?? {},
     state: extra.state ?? null,
   });
@@ -160,7 +160,7 @@ describe('YouTubePublishAdapter', () => {
     expect(open.headers.get('x-upload-content-length')).toBe(String(SIZE));
     expect(open.headers.get('x-upload-content-type')).toBe('video/mp4');
     expect(open.json).toEqual({
-      snippet: { title: 'Título do vídeo', description: 'Descrição do vídeo\n#polvo', categoryId: '10' },
+      snippet: { title: 'Título do vídeo', description: 'Descrição do vídeo\n#octopus', categoryId: '10' },
       status: { privacyStatus: 'unlisted', selfDeclaredMadeForKids: true, containsSyntheticMedia: true },
       paidProductPlacementDetails: { hasPaidProductPlacement: true },
     });

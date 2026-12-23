@@ -1,4 +1,4 @@
-import type { Network } from '@polvo/shared';
+import type { Network } from '@octopus/shared';
 import type { Channel } from 'amqplib';
 
 /**

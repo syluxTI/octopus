@@ -1,4 +1,4 @@
-import type { InstagramOptions } from '@polvo/shared';
+import type { InstagramOptions } from '@octopus/shared';
 import {
   classifyInstagramContainerFailure,
   classifyMetaError,
@@ -314,7 +314,7 @@ export class InstagramPublishAdapter implements PublishAdapter {
       // O estado fica: a próxima tentativa procura de novo, sem publicar outra vez.
       throw new ProviderError(
         'TRANSIENT',
-        'O Instagram confirmou a publicação, mas o post ainda não apareceu na lista do perfil. O POLVO vai conferir de novo.',
+        'O Instagram confirmou a publicação, mas o post ainda não apareceu na lista do perfil. O Octopus vai conferir de novo.',
         { code: 'published_media_not_found' },
       );
     }

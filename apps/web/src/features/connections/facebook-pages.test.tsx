@@ -1,4 +1,4 @@
-import type { Connection, FacebookPageOption } from '@polvo/shared';
+import type { Connection, FacebookPageOption } from '@octopus/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

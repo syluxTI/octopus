@@ -1,4 +1,4 @@
-import { type Destination, DESTINATION_NETWORK, DESTINATIONS, type Network } from '@polvo/shared';
+import { type Destination, DESTINATION_NETWORK, DESTINATIONS, type Network } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { asDraftTracker } from './draft-tracking.js';
 import {
@@ -44,7 +44,7 @@ function credentialsFor(network: Network, accountId = `sim-conta-${network.toLow
       };
 }
 
-const TEXT = { title: 'Título do vídeo', body: 'Legenda do vídeo #polvo' };
+const TEXT = { title: 'Título do vídeo', body: 'Legenda do vídeo #octopus' };
 /** Opções antigas do TikTok (Direct Post): ignoradas. */
 const TIKTOK_OPTIONS = { privacyLevel: 'SELF_ONLY' };
 
@@ -84,7 +84,7 @@ describe('SimulationPublishAdapter', () => {
       expect(pendings === 1 || pendings === 2).toBe(true);
       if (outcome.status !== 'published') throw new Error('esperava published');
       expect(outcome.externalId).toMatch(/^sim-(ig|fb|yt)-[0-9a-f]{12}$/);
-      expect(outcome.permalink).toMatch(/^https:\/\/simulacao\.polvo\.invalid\//);
+      expect(outcome.permalink).toMatch(/^https:\/\/simulacao\.octopus\.invalid\//);
       expect(outcome.permalink).toContain(outcome.externalId);
       expect(session.current).toMatchObject({ adapter: SIMULATION_PUBLISH_ADAPTER, step: 'published' });
       // O arquivo não é lido nem exposto: nada sai para a internet.
@@ -125,7 +125,7 @@ describe('SimulationPublishAdapter', () => {
       if (published.status !== 'published') throw new Error('esperava published');
       expect(published.externalId).toMatch(/^sim-tt-[0-9a-f]{12}$/);
       expect(published.permalink).toBe(
-        `https://simulacao.polvo.invalid/tiktok/video/${published.externalId}`,
+        `https://simulacao.octopus.invalid/tiktok/video/${published.externalId}`,
       );
       // Determinístico: a mesma consulta devolve o mesmo post.
       expect(await check()).toEqual(published);
@@ -178,7 +178,7 @@ describe('SimulationPublishAdapter', () => {
       const [post] = await adapter.listRecentPosts!({ credentials, draftExternalId: byList });
       expect(post).toMatchObject({ createdAt: later, durationSeconds: null });
       expect(post!.id).toMatch(/^sim-tt-[0-9a-f]{12}$/);
-      expect(post!.permalink).toBe(`https://simulacao.polvo.invalid/tiktok/video/${post!.id}`);
+      expect(post!.permalink).toBe(`https://simulacao.octopus.invalid/tiktok/video/${post!.id}`);
 
       // (b) webhook: nem a consulta nem a lista identificam o post.
       const byWebhook = await send(SIMULATION_TEXT_MARKERS.draftByWebhook);
@@ -189,7 +189,7 @@ describe('SimulationPublishAdapter', () => {
       });
       expect(await adapter.listRecentPosts!({ credentials, draftExternalId: byWebhook })).toEqual([]);
       expect(await adapter.fetchPostLink!({ credentials, postId: 'sim-tt-abc' })).toBe(
-        'https://simulacao.polvo.invalid/tiktok/video/sim-tt-abc',
+        'https://simulacao.octopus.invalid/tiktok/video/sim-tt-abc',
       );
 
       // (a) sem marcador: a própria consulta devolve o post.

@@ -26,7 +26,7 @@ import { useDashboardSummary, useDashboardTimeseries, useDashboardTopVideos } fr
 import { useToday } from '../use-today';
 
 /**
- * /dashboard — resultados das publicações feitas pelo POLVO (RF-01 a RF-06): filtros no endereço, números
+ * /dashboard — resultados das publicações feitas pelo Octopus (RF-01 a RF-06): filtros no endereço, números
  * principais com comparação, quebra por rede, evolução diária e melhores vídeos. Tudo vem das três rotas de
  * contracts/dashboard.ts; o tempo real refaz as consultas a cada `metrics.updated`.
  */
@@ -71,7 +71,7 @@ export default function DashboardPage() {
         <div className="min-w-0">
           <h1 className="page-title text-fg">Dashboard</h1>
           <p className="body-text mt-1 max-w-prose-box text-fg-muted">
-            Resultados das publicações feitas pelo POLVO de {formatPeriod(period.from, period.to)}.
+            Resultados das publicações feitas pelo Octopus de {formatPeriod(period.from, period.to)}.
           </p>
         </div>
         {data && !refreshing ? (
@@ -112,7 +112,7 @@ export default function DashboardPage() {
           <EmptyState
             icon={<Link2 />}
             title="Conecte suas redes para começar"
-            description="O Dashboard mostra os resultados dos vídeos que você publica pelo POLVO. Conecte as contas das redes e publique o primeiro vídeo."
+            description="O Dashboard mostra os resultados dos vídeos que você publica pelo Octopus. Conecte as contas das redes e publique o primeiro vídeo."
             action={
               <Button asChild variant="primary">
                 <Link to={PATHS.connections}>Ir para Conexões</Link>

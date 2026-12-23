@@ -6,7 +6,7 @@ import {
   type Profile,
   profileListResponseSchema,
   profileSchema,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   captureRealtime,

@@ -1,4 +1,4 @@
-import { addDays, DASHBOARD_MAX_DAYS, monthRange, type Period } from '@polvo/shared';
+import { addDays, DASHBOARD_MAX_DAYS, monthRange, type Period } from '@octopus/shared';
 import { AppException } from '../../common/app-exception.js';
 
 /** Funções puras do Dashboard: período da consulta, período anterior e janela do micrográfico. */

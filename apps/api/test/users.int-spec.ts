@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- o corpo das respostas do supertest é `any` */
-import { userListResponseSchema, userSchema } from '@polvo/shared';
+import { userListResponseSchema, userSchema } from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppException } from '../src/common/app-exception.js';
 import type { AuthContext } from '../src/common/auth/auth.types.js';

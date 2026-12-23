@@ -1,4 +1,4 @@
-import { TARGET_STATUS_GROUP_LABELS, type TargetCounts, type TargetStatusGroup } from '@polvo/shared';
+import { TARGET_STATUS_GROUP_LABELS, type TargetCounts, type TargetStatusGroup } from '@octopus/shared';
 import { TriangleAlert } from 'lucide-react';
 import { cn, formatNumber, pluralize } from '@/design-system';
 import { countOf, MAIN_GROUPS, remainingText } from '../tracking';

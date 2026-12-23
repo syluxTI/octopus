@@ -1,13 +1,13 @@
-# POLVO — guia de trabalho
+# Octopus — guia de trabalho
 
 Plataforma web que publica o mesmo vídeo vertical em vários perfis de Instagram, TikTok, Facebook, YouTube e
 YouTube Shorts com um clique, e acompanha os resultados. Monorepo npm workspaces (ESM, TypeScript 6):
 
 | Pacote | O que é |
 |---|---|
-| `packages/shared` (`@polvo/shared`) | **Contrato**: schemas Zod 4, tipos, enums, rótulos pt-BR, regras das redes, tempo em Brasília. Fonte única para API, worker e web. |
-| `apps/api` (`@polvo/api`) | NestJS 12 + Prisma 7 + PostgreSQL 18 + Redis + RabbitMQ. Um código, dois papéis (`PROCESS_ROLE=api\|worker\|all`). Rotas em `/api/v1`. |
-| `apps/web` (`@polvo/web`) | React 19 + Vite 8 + Tailwind 4. Cinco abas: Dashboard, Publicar, Conexões, Biblioteca, Configurações. |
+| `packages/shared` (`@octopus/shared`) | **Contrato**: schemas Zod 4, tipos, enums, rótulos pt-BR, regras das redes, tempo em Brasília. Fonte única para API, worker e web. |
+| `apps/api` (`@octopus/api`) | NestJS 12 + Prisma 7 + PostgreSQL 18 + Redis + RabbitMQ. Um código, dois papéis (`PROCESS_ROLE=api\|worker\|all`). Rotas em `/api/v1`. |
+| `apps/web` (`@octopus/web`) | React 19 + Vite 8 + Tailwind 4. Cinco abas: Dashboard, Publicar, Conexões, Biblioteca, Configurações. |
 
 ## Leia antes de alterar
 
@@ -51,10 +51,10 @@ YouTube Shorts com um clique, e acompanha os resultados. Monorepo npm workspaces
 ./scripts/npm-install.sh [<pacote> -w <workspace>]   # NUNCA rode "npm install" direto (lockfile único, vários agentes)
 ./scripts/heavy.sh <comando>                         # prefixe tsc, vitest, vite build, nest build, docker build
 npm run build:shared                                 # após mudar packages/shared (a API consome dist/)
-./scripts/heavy.sh npm run typecheck -w @polvo/api
-./scripts/heavy.sh npm test -w @polvo/api -- <caminho-do-teste>
-./scripts/heavy.sh npm run typecheck -w @polvo/web
-./scripts/heavy.sh npm test -w @polvo/web -- <caminho-do-teste>
+./scripts/heavy.sh npm run typecheck -w @octopus/api
+./scripts/heavy.sh npm test -w @octopus/api -- <caminho-do-teste>
+./scripts/heavy.sh npm run typecheck -w @octopus/web
+./scripts/heavy.sh npm test -w @octopus/web -- <caminho-do-teste>
 ./scripts/dev.sh --infra                             # PostgreSQL, Redis e RabbitMQ locais (contêineres polvo-dev-*)
 ./scripts/compose.sh <args>                          # docker compose (a máquina não tem o plugin)
 ./scripts/progresso.sh log "<rótulo>" "<mensagem>"   # marcos para o painel

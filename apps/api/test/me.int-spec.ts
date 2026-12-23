@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- o corpo das respostas do supertest é `any` */
-import { myAccountSchema, PHOTO_MAX_BYTES, sessionResponseSchema } from '@polvo/shared';
+import { myAccountSchema, PHOTO_MAX_BYTES, sessionResponseSchema } from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CURRENT_PASSWORD_GUARD } from '../src/modules/me/me.service.js';
 import {

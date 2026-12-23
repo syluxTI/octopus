@@ -1,8 +1,8 @@
 #
-# Imagem da API e do worker do POLVO (NestJS 12 + Prisma 7). Uma imagem, três papéis: PROCESS_ROLE=api|worker|all.
+# Imagem da API e do worker do Octopus (NestJS 12 + Prisma 7). Uma imagem, três papéis: PROCESS_ROLE=api|worker|all.
 # O CONTEXTO do build é a RAIZ do monorepo:
 #
-#   docker build -f apps/api/Dockerfile -t polvo-api:local .
+#   docker build -f apps/api/Dockerfile -t octopus-api:local .
 #
 # Sem recursos exclusivos do BuildKit (funciona no construtor clássico e no do Railway).
 # Nenhum segredo entra na imagem: tudo vem do ambiente na hora de rodar (veja docs/DEPLOY.md).
@@ -26,7 +26,7 @@ COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-RUN npm ci --ignore-scripts --workspace @polvo/api --workspace @polvo/shared --include-workspace-root
+RUN npm ci --ignore-scripts --workspace @octopus/api --workspace @octopus/shared --include-workspace-root
 
 # ---------- build: contrato, cliente Prisma e API ----------
 FROM deps AS build
@@ -34,7 +34,7 @@ COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 # O `prebuild` da API roda `prisma generate` (não precisa de banco nem de DATABASE_URL).
-RUN npm run build -w @polvo/shared && npm run build -w @polvo/api
+RUN npm run build -w @octopus/shared && npm run build -w @octopus/api
 
 # ---------- prod-deps: somente dependências de produção ----------
 FROM base AS prod-deps
@@ -46,7 +46,7 @@ COPY apps/web/package.json apps/web/
 # sistema). O único script necessário é o do @prisma/engines, que baixa o schema engine desta plataforma (musl),
 # usado por `prisma migrate deploy`. O CLI `prisma` continua presente com --omit=dev (o lockfile o marca como
 # devOptional, por ser par opcional de @prisma/client).
-RUN npm ci --omit=dev --ignore-scripts --workspace @polvo/api --workspace @polvo/shared \
+RUN npm ci --omit=dev --ignore-scripts --workspace @octopus/api --workspace @octopus/shared \
  && npm rebuild @prisma/engines
 COPY apps/api/docker/prune-node-modules.sh /usr/local/bin/prune-node-modules.sh
 # Além do enxugamento padrão: os binários do ffprobe-static para todas as plataformas (mais de 300 MB) não são
@@ -72,7 +72,7 @@ WORKDIR /app
 
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/package.json ./package.json
-# Pacote compartilhado: node_modules/@polvo/shared é um link para ../../packages/shared (só manifesto + dist).
+# Pacote compartilhado: node_modules/@octopus/shared é um link para ../../packages/shared (só manifesto + dist).
 COPY --from=prod-deps /app/packages/shared ./packages/shared
 COPY --from=build /app/packages/shared/dist ./packages/shared/dist
 COPY --from=prod-deps /app/apps/api ./apps/api
@@ -80,11 +80,14 @@ COPY --from=build /app/apps/api/dist ./apps/api/dist
 # Necessários para `prisma migrate deploy` dentro da imagem final.
 COPY apps/api/prisma.config.ts ./apps/api/prisma.config.ts
 COPY apps/api/prisma ./apps/api/prisma
-COPY deploy/docker/api-entrypoint.sh /usr/local/bin/polvo
+COPY deploy/docker/api-entrypoint.sh /usr/local/bin/octopus
 
 # Pasta do armazenamento local (STORAGE_DRIVER=local): gravável pelo usuário sem privilégios; na pilha local é um
 # volume compartilhado entre API e worker. Em produção com serviços separados o armazenamento é S3.
-RUN chmod 0755 /usr/local/bin/polvo \
+# O nome antigo do comando (polvo) continua valendo: a pré-publicação gravada no Railway ainda pode chamar
+# `polvo prepare` até o .railway/railway.ts ser aplicado de novo.
+RUN chmod 0755 /usr/local/bin/octopus \
+ && ln -s octopus /usr/local/bin/polvo \
  && mkdir -p /data/storage \
  && chown node:node /data/storage
 
@@ -94,7 +97,7 @@ WORKDIR /app/apps/api
 # Falha o BUILD se, com o node_modules enxugado e já como usuário sem privilégios, o CLI do Prisma, os módulos
 # nativos/gerados ou os binários de vídeo não funcionarem.
 RUN node /app/node_modules/prisma/build/index.js validate \
- && node --input-type=module -e "await import('./dist/generated/prisma/client.js'); await import('@polvo/shared'); await import('@node-rs/argon2'); await import('ffprobe-static'); console.log('módulos ok')" \
+ && node --input-type=module -e "await import('./dist/generated/prisma/client.js'); await import('@octopus/shared'); await import('@node-rs/argon2'); await import('ffprobe-static'); console.log('módulos ok')" \
  && "$FFMPEG_PATH" -hide_banner -version > /tmp/ffmpeg.txt && head -n 1 /tmp/ffmpeg.txt \
  && "$FFPROBE_PATH" -hide_banner -version > /tmp/ffprobe.txt && head -n 1 /tmp/ffprobe.txt \
  && rm -f /tmp/ffmpeg.txt /tmp/ffprobe.txt
@@ -108,6 +111,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
 
 # tini como PID 1: repassa SIGTERM/SIGINT ao Node (que encerra consumidores, banco, Redis e RabbitMQ) e recolhe
 # processos órfãos (ffmpeg/ffprobe interrompidos por tempo limite).
-ENTRYPOINT ["/sbin/tini", "--", "polvo"]
+ENTRYPOINT ["/sbin/tini", "--", "octopus"]
 # Papel definido por PROCESS_ROLE (padrão do código: all). Outros comandos: migrate, bootstrap, prepare.
 CMD ["start"]

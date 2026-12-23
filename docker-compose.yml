@@ -1,4 +1,4 @@
-# POLVO — pilha completa local: PostgreSQL, Redis, RabbitMQ, preparo (migrations + bootstrap), API, worker e front.
+# Octopus — pilha completa local: PostgreSQL, Redis, RabbitMQ, preparo (migrations + bootstrap), API, worker e front.
 #
 # Um comando (cria deploy/.env.stack com segredos aleatórios na primeira vez, constrói as imagens e sobe tudo):
 #
@@ -16,13 +16,13 @@
 # SÓ PARA USO LOCAL: APP_ENV=local, HTTP sem TLS e, por padrão, o provedor de simulação das redes ligado
 # (dá para demonstrar sem credenciais; nada é publicado de verdade). Produção: Railway, conforme docs/DEPLOY.md.
 #
-# Nomes próprios (prefixo polvo-stack-) para não colidir com o ambiente de desenvolvimento (polvo-dev-*).
+# Nomes próprios (prefixo octopus-stack-) para não colidir com o ambiente de desenvolvimento (polvo-dev-*).
 # Só a porta do front é publicada, e só em 127.0.0.1.
-name: polvo-stack
+name: octopus-stack
 
 # Imagem única da API/worker (três papéis). `build` repetido por âncora: o Compose reaproveita o cache.
 x-api-image: &api-image
-  image: polvo-api:local
+  image: octopus-api:local
   build:
     context: .
     dockerfile: apps/api/Dockerfile
@@ -33,18 +33,18 @@ x-api-env: &api-env
   NODE_ENV: production
   PORT: '3433'
   HOST: '::'
-  APP_NAME: ${APP_NAME:-POLVO}
+  APP_NAME: ${APP_NAME:-Octopus}
   # Origem pública do sistema = a porta publicada do front. Usada na checagem de origem (CSRF) e no endereço de
   # retorno do login das redes.
   APP_URL: ${APP_URL:-http://127.0.0.1:${WEB_PORT:-8473}}
   TRUST_PROXY: '1' # o Caddy (web) é o único proxy à frente da API
   COOKIE_SECURE: 'false' # HTTP local; em produção é true (HTTPS)
   LOG_LEVEL: ${LOG_LEVEL:-info}
-  DATABASE_URL: postgresql://polvo:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD em deploy/.env.stack}@db:5432/polvo
+  DATABASE_URL: postgresql://octopus:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD em deploy/.env.stack}@db:5432/octopus
   REDIS_URL: redis://redis:6379
-  REDIS_PREFIX: polvo
-  AMQP_URL: amqp://polvo:${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD em deploy/.env.stack}@rabbit:5672
-  AMQP_PREFIX: polvo
+  REDIS_PREFIX: octopus
+  AMQP_URL: amqp://octopus:${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD em deploy/.env.stack}@rabbit:5672
+  AMQP_PREFIX: octopus
   APP_SECRET: ${APP_SECRET:?defina APP_SECRET em deploy/.env.stack}
   TOKEN_ENCRYPTION_KEYS: ${TOKEN_ENCRYPTION_KEYS:?defina TOKEN_ENCRYPTION_KEYS em deploy/.env.stack}
   # Vídeos em volume compartilhado entre API e worker (os dois precisam enxergar os mesmos arquivos).
@@ -86,18 +86,18 @@ x-hardening: &hardening
 services:
   db:
     image: ${POSTGRES_IMAGE:-postgres:18.6-alpine}
-    container_name: polvo-stack-db
+    container_name: octopus-stack-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: polvo
+      POSTGRES_USER: octopus
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD em deploy/.env.stack}
-      POSTGRES_DB: polvo
+      POSTGRES_DB: octopus
     volumes:
       # PostgreSQL 18+: o ponto de montagem é /var/lib/postgresql (não mais .../data).
       - db-data:/var/lib/postgresql
     healthcheck:
       # TCP (127.0.0.1): durante o initdb o servidor temporário só escuta no socket unix.
-      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U polvo -d polvo']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U octopus -d octopus']
       interval: 5s
       timeout: 3s
       retries: 10
@@ -106,7 +106,7 @@ services:
 
   redis:
     image: ${REDIS_IMAGE:-redis:8-alpine}
-    container_name: polvo-stack-redis
+    container_name: octopus-stack-redis
     restart: unless-stopped
     command: ['redis-server', '--appendonly', 'yes']
     volumes:
@@ -121,12 +121,12 @@ services:
 
   rabbit:
     image: ${RABBIT_IMAGE:-rabbitmq:4-management-alpine}
-    container_name: polvo-stack-rabbit
+    container_name: octopus-stack-rabbit
     # O RabbitMQ guarda os dados por nome de máquina: fixo, para o volume continuar valendo entre recriações.
-    hostname: polvo-stack-rabbit
+    hostname: octopus-stack-rabbit
     restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: polvo
+      RABBITMQ_DEFAULT_USER: octopus
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD em deploy/.env.stack}
     volumes:
       - rabbit-data:/var/lib/rabbitmq
@@ -142,7 +142,7 @@ services:
   # Roda uma vez por `up`; API e worker só sobem depois que ele termina com sucesso.
   prepare:
     <<: [*api-image, *hardening]
-    container_name: polvo-stack-prepare
+    container_name: octopus-stack-prepare
     restart: 'no'
     command: ['prepare']
     environment:
@@ -160,7 +160,7 @@ services:
 
   api:
     <<: [*api-image, *hardening]
-    container_name: polvo-stack-api
+    container_name: octopus-stack-api
     restart: unless-stopped
     environment:
       <<: *api-env
@@ -181,7 +181,7 @@ services:
 
   worker:
     <<: [*api-image, *hardening]
-    container_name: polvo-stack-worker
+    container_name: octopus-stack-worker
     restart: unless-stopped
     environment:
       <<: *api-env
@@ -202,11 +202,11 @@ services:
     stop_grace_period: 60s
 
   web:
-    image: polvo-web:local
+    image: octopus-web:local
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-    container_name: polvo-stack-web
+    container_name: octopus-stack-web
     restart: unless-stopped
     environment:
       PORT: '8080'
@@ -238,14 +238,14 @@ services:
 
 volumes:
   db-data:
-    name: polvo-stack-db-data
+    name: octopus-stack-db-data
   redis-data:
-    name: polvo-stack-redis-data
+    name: octopus-stack-redis-data
   rabbit-data:
-    name: polvo-stack-rabbit-data
+    name: octopus-stack-rabbit-data
   storage:
-    name: polvo-stack-storage
+    name: octopus-stack-storage
 
 networks:
   default:
-    name: polvo-stack-net
+    name: octopus-stack-net

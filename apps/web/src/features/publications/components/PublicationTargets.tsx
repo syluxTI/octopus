@@ -1,4 +1,4 @@
-import { appDay, type PublicationDetail, type PublicationTarget } from '@polvo/shared';
+import { appDay, type PublicationDetail, type PublicationTarget } from '@octopus/shared';
 import { ChevronRight, RotateCcw } from 'lucide-react';
 import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { Button, cn, ConfirmDialog, notify, PillSelector, pluralize, type PillOption } from '@/design-system';

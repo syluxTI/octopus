@@ -17,7 +17,7 @@ export const TEST_REDIS_URL = process.env['TEST_REDIS_URL'] ?? 'redis://127.0.0.
 export const TEST_AMQP_URL = process.env['TEST_AMQP_URL'] ?? 'amqp://polvo:polvo@127.0.0.1:5682';
 /** Porta local sem nada escutando: simula a dependência fora do ar. */
 export const DEAD_REDIS_URL = 'redis://127.0.0.1:1';
-export const DEAD_AMQP_URL = 'amqp://polvo:polvo@127.0.0.1:1';
+export const DEAD_AMQP_URL = 'amqp://octopus:octopus@127.0.0.1:1';
 
 /**
  * Cala o logger padrão do Nest nos testes (os serviços registram quedas e erros simulados de propósito).
@@ -41,7 +41,7 @@ export function testConfig(overrides: EnvOverrides = {}): AppConfig {
       APP_ENV: 'local',
       NODE_ENV: 'test',
       LOG_LEVEL: 'silent',
-      DATABASE_URL: 'postgresql://polvo:polvo@127.0.0.1:1/inexistente',
+      DATABASE_URL: 'postgresql://octopus:octopus@127.0.0.1:1/inexistente',
       REDIS_URL: TEST_REDIS_URL,
       AMQP_URL: TEST_AMQP_URL,
       ...overrides,
@@ -234,7 +234,7 @@ export async function startTcpProxy(targetHost: string, targetPort: number): Pro
 
 /**
  * REDE DE SEGURANÇA para o teardown global: apaga TODAS as filas e exchanges cujo nome começa com `startsWith`
- * (ex.: o prefixo da execução, `polvo-test-<runId>`), inclusive as de arquivos de teste que morreram antes do
+ * (ex.: o prefixo da execução, `octopus-test-<runId>`), inclusive as de arquivos de teste que morreram antes do
  * `afterAll`. O AMQP não lista filas, então usa a API de gerenciamento do RabbitMQ (porta 15682 no ambiente
  * local; outra base em TEST_RABBIT_MANAGEMENT_URL). Prefixos com conexão viva são preservados.
  */

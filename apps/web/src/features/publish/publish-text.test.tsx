@@ -1,4 +1,4 @@
-import { fallbackDestinationText, type Destination } from '@polvo/shared';
+import { fallbackDestinationText, type Destination } from '@octopus/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -136,7 +136,7 @@ describe('Publicar — passo 2: texto', () => {
     expect(await text().findByText('Adaptação por IA desligada')).toBeInTheDocument();
     expect(text().getByText(/o texto-base será copiado para cada rede, sem adaptação/)).toBeInTheDocument();
     // O Cliente não grava a chave: o aviso manda procurar o administrador, sem link.
-    expect(text().getByText(/Para ligar a adaptação, fale com o administrador do POLVO\./)).toBeInTheDocument();
+    expect(text().getByText(/Para ligar a adaptação, fale com o administrador do Octopus\./)).toBeInTheDocument();
     expect(text().queryByRole('link', { name: 'Configurações → Integrações' })).not.toBeInTheDocument();
     expect(text().queryByRole('textbox', { name: /^Orientação de tom/ })).not.toBeInTheDocument();
 

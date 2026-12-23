@@ -3,7 +3,7 @@ import { destinationSchema, networkSchema } from '../enums.js';
 import { dateOnlySchema, idSchema, isoDateTimeSchema } from '../fields.js';
 
 /**
- * DASHBOARD — resultados das publicações feitas pelo POLVO (RF-01 a RF-06). Área de trabalho ativa.
+ * DASHBOARD — resultados das publicações feitas pelo Octopus (RF-01 a RF-06). Área de trabalho ativa.
  *
  *   GET /dashboard/summary      ALL → DashboardSummary      (RF-01, RF-03)
  *   GET /dashboard/timeseries   ALL → DashboardTimeseries   (RF-05: evolução diária)
@@ -16,7 +16,7 @@ import { dateOnlySchema, idSchema, isoDateTimeSchema } from '../fields.js';
  *   profileId    um perfil.
  *
  * O QUE OS NÚMEROS SIGNIFICAM
- *  - Visualizações, curtidas, comentários, compartilhamentos e salvamentos: o que as publicações do POLVO GANHARAM
+ *  - Visualizações, curtidas, comentários, compartilhamentos e salvamentos: o que as publicações do Octopus GANHARAM
  *    dentro do período (soma dos ganhos diários), não importa quando foram publicadas.
  *  - Engajamentos = curtidas + comentários + compartilhamentos + salvamentos (RF-03).
  *  - Seguidores ganhos: variação diária de seguidores dos perfis no período. É medida por perfil, não por vídeo;

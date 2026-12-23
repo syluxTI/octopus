@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DESTINATION_LABELS, DESTINATION_RULES, type Destination, type Network } from '@polvo/shared';
+import { DESTINATION_LABELS, DESTINATION_RULES, type Destination, type Network } from '@octopus/shared';
 import { AppConfig } from '../../config/app-config.js';
 import { PrismaService, type TxClient } from '../../infra/prisma/prisma.service.js';
 import { PublishingTuning } from './publishing.tuning.js';
@@ -163,7 +163,7 @@ export class PublishLimitsService {
     });
     if (published + inFlight < cap) return null;
 
-    const rule = `limite diário de ${cap} envios do POLVO ao YouTube`;
+    const rule = `limite diário de ${cap} envios do Octopus ao YouTube`;
     return published >= cap
       ? this.block(
           'YOUTUBE_PROJECT_QUOTA',
@@ -206,5 +206,5 @@ function earliest(a: Date | null, b: Date | null): Date | null {
 
 /** Trava consultiva válida até o fim da transação (quem chega depois espera a vez). */
 async function lock(tx: TxClient, key: string): Promise<void> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`polvo:${key}`}, 0))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`octopus:${key}`}, 0))`;
 }

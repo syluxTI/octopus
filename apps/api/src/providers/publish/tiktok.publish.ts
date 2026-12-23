@@ -59,7 +59,7 @@ import { scopeMissingError, TIKTOK_RECONNECT_FOR_DRAFTS_MESSAGE } from './publis
  *   FAILED                                   erro conforme `fail_reason`, estado descartado
  *
  * PARTES (§3.2): de 5 MB a 64 MB; a última pode passar de `chunk_size` (até 128 MB) para levar a sobra;
- * `total_chunk_count = floor(video_size / chunk_size)`. O POLVO usa partes de 10 MB (arquivo com menos de 20 MB
+ * `total_chunk_count = floor(video_size / chunk_size)`. O Octopus usa partes de 10 MB (arquivo com menos de 20 MB
  * vai inteiro), o que mantém uma parte de cada vez na memória.
  *
  * ENVIO MORTO → grava `{}` e lança: `FAILED` (tipo conforme `fail_reason`), `upload_url` vencida (403) ou tarefa
@@ -93,7 +93,7 @@ const NETWORK = 'TIKTOK' as const;
 const DEFAULT_API_BASE_URL = 'https://open.tiktokapis.com';
 const JSON_HEADERS = { 'content-type': 'application/json; charset=UTF-8' };
 const MB = 1000 * 1000;
-/** Tamanho de parte do POLVO: dentro de 5–64 MB em qualquer leitura de "MB" (decimal ou binária). */
+/** Tamanho de parte do Octopus: dentro de 5–64 MB em qualquer leitura de "MB" (decimal ou binária). */
 export const TIKTOK_CHUNK_BYTES = 10 * MB;
 const UPLOAD_MIME_TYPES = new Set(['video/mp4', 'video/quicktime', 'video/webm']);
 const FIRST_CHECK_SECONDS = 10;
@@ -404,7 +404,7 @@ export class TikTokPublishAdapter implements PublishAdapter, DraftTracker {
         if (uploaded === null || resyncs > MAX_RESYNCS) {
           throw new ProviderError(
             'TRANSIENT',
-            'O TikTok não confirmou o ponto do envio do vídeo. O POLVO vai tentar de novo.',
+            'O TikTok não confirmou o ponto do envio do vídeo. O Octopus vai tentar de novo.',
             { code: 'upload_out_of_sync', httpStatus: response.status },
           );
         }
@@ -416,7 +416,7 @@ export class TikTokPublishAdapter implements PublishAdapter, DraftTracker {
         return this.onUploadUrlGone(input, current, publishId, response.status, !finalSentBefore);
       }
       if (response.status >= 500) throw classifyTikTokError(response, this.now());
-      throw new ProviderError('UNKNOWN', 'O TikTok recusou uma parte do vídeo enviada pelo POLVO.', {
+      throw new ProviderError('UNKNOWN', 'O TikTok recusou uma parte do vídeo enviada pelo Octopus.', {
         code: 'upload_rejected',
         httpStatus: response.status,
       });

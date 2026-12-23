@@ -1,5 +1,5 @@
 import { HttpException } from '@nestjs/common';
-import type { ErrorCode, FieldError } from '@polvo/shared';
+import type { ErrorCode, FieldError } from '@octopus/shared';
 
 export interface AppExceptionExtras {
   /** Erros por campo (validação). */

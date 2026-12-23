@@ -8,7 +8,7 @@ import {
   NETWORKS,
   resolveTargetOptions,
   type TargetStatus,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { AppConfig } from '../../config/app-config.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { PublishMessage } from '../../infra/amqp/messages.js';

@@ -1,4 +1,4 @@
-import { type CommentNetwork, NETWORK_LABELS } from '@polvo/shared';
+import { type CommentNetwork, NETWORK_LABELS } from '@octopus/shared';
 import type {
   CommentsAdapter,
   CommentsPage,

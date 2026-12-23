@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createBlockRequestSchema, type Block, type CreateBlockRequest } from '@polvo/shared';
+import { createBlockRequestSchema, type Block, type CreateBlockRequest } from '@octopus/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button, Dialog, Field, InlineAlert, Input, notify } from '@/design-system';

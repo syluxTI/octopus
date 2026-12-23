@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import type { Network } from '@polvo/shared';
+import type { Network } from '@octopus/shared';
 import { type Env, loadEnv, type ProcessRole } from './env.js';
 
 /** Configuração validada, injetável. Nos testes é substituída com `overrideProvider(AppConfig)`. */
@@ -26,7 +26,7 @@ export class AppConfig {
 
   /** Nome do cookie de sessão: o prefixo __Host- exige Secure + Path=/ + sem Domain. */
   get sessionCookieName(): string {
-    return this.env.COOKIE_SECURE ? '__Host-polvo_session' : 'polvo_session';
+    return this.env.COOKIE_SECURE ? '__Host-octopus_session' : 'octopus_session';
   }
 
   /** Origem (esquema + host) do front, para comparar com o cabeçalho Origin. */

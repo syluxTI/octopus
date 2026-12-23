@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
-import { type MyAccount, ROLE_GROUPS, type SessionResponse } from '@polvo/shared';
+import { type MyAccount, ROLE_GROUPS, type SessionResponse } from '@octopus/shared';
 import type { Request } from 'express';
 import { ZodResponse } from 'nestjs-zod';
 import { AppException } from '../../common/app-exception.js';

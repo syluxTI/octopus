@@ -1,8 +1,8 @@
 {
-  "name": "polvo",
+  "name": "octopus",
   "version": "0.1.0",
   "private": true,
-  "description": "POLVO — publica o mesmo vídeo vertical em várias redes e perfis ao mesmo tempo (web + API + worker)",
+  "description": "Octopus — publica o mesmo vídeo vertical em várias redes e perfis ao mesmo tempo (web + API + worker)",
   "type": "module",
   "engines": {
     "node": ">=24.11.0 <25",
@@ -13,13 +13,13 @@
     "apps/*"
   ],
   "scripts": {
-    "build:shared": "npm run build -w @polvo/shared",
+    "build:shared": "npm run build -w @octopus/shared",
     "dev": "./scripts/dev.sh",
-    "dev:api": "npm run dev -w @polvo/api",
-    "dev:web": "npm run dev -w @polvo/web",
+    "dev:api": "npm run dev -w @octopus/api",
+    "dev:web": "npm run dev -w @octopus/web",
     "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
     "test": "npm run build:shared && npm run test --workspaces --if-present",
-    "build": "npm run build:shared && npm run build -w @polvo/api && npm run build -w @polvo/web",
+    "build": "npm run build:shared && npm run build -w @octopus/api && npm run build -w @octopus/web",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

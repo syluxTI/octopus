@@ -43,7 +43,7 @@ function withDatabase(url: string, database: string): string {
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   const started = performance.now();
   const adminUrl = process.env['TEST_DATABASE_ADMIN_URL'] ?? DEFAULT_ADMIN_URL;
-  const template = `polvo_test_tpl_${migrationsHash()}`;
+  const template = `octopus_test_tpl_${migrationsHash()}`;
   const runId = `${Date.now().toString(36)}${process.pid.toString(36)}`;
 
   const admin = new pg.Client({ connectionString: adminUrl });
@@ -88,7 +88,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
     try {
       const leftovers = await client.query<{ datname: string }>(
         'SELECT datname FROM pg_database WHERE datname LIKE $1',
-        [`polvo_test_${runId}_%`],
+        [`octopus_test_${runId}_%`],
       );
       for (const { datname } of leftovers.rows)
         await client.query(`DROP DATABASE IF EXISTS "${datname}" WITH (FORCE)`);
@@ -98,7 +98,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
     // Mesma rede de seguranca para o RabbitMQ: filas e exchanges de arquivos que morreram antes do afterAll.
     try {
       const { sweepAmqp } = await import('./infra/support.js');
-      await sweepAmqp(`polvo-test-${runId}`);
+      await sweepAmqp(`octopus-test-${runId}`);
     } catch (error) {
       console.warn(`[amqp] varredura das filas de teste falhou: ${(error as Error).message}`);
     }

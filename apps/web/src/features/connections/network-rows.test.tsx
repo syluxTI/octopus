@@ -1,4 +1,4 @@
-import type { Connection, Profile } from '@polvo/shared';
+import type { Connection, Profile } from '@octopus/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -173,7 +173,7 @@ describe('Conexões — conectar pelo login oficial (RF-19)', () => {
     expect(tiktok).toHaveAttribute('data-state', 'NOT_CONFIGURED');
     expect(tiktok).toHaveTextContent('Não configurada neste servidor.');
     // O Cliente não configura redes: o texto manda procurar o administrador, sem link.
-    expect(tiktok).toHaveTextContent('Peça ao administrador do POLVO para cadastrar o aplicativo do TikTok.');
+    expect(tiktok).toHaveTextContent('Peça ao administrador do Octopus para cadastrar o aplicativo do TikTok.');
     expect(within(tiktok).queryByRole('link')).not.toBeInTheDocument();
     expect(within(tiktok).getByRole('button', { name: /^Conectar TikTok/ })).toBeDisabled();
     expect(within(networkRow(BLOCK_CENTRO.name, 'Facebook')).getByRole('button', { name: /^Conectar Facebook/ })).toBeDisabled();
@@ -212,7 +212,7 @@ describe('Conexões — conectar pelo login oficial (RF-19)', () => {
     await openConnections({ config: { networksConfigured: ['YOUTUBE'] } });
     const attention = networkRow(BLOCK_AURORA.name, 'Instagram').querySelector<HTMLElement>('[data-part="attention"]') as HTMLElement;
     expect(attention).toHaveTextContent(
-      'O Instagram não está configurado neste servidor: não é possível reconectar agora. Peça ao administrador do POLVO para cadastrar o aplicativo do Instagram.',
+      'O Instagram não está configurado neste servidor: não é possível reconectar agora. Peça ao administrador do Octopus para cadastrar o aplicativo do Instagram.',
     );
     expect(within(attention).queryByRole('link')).not.toBeInTheDocument();
   });

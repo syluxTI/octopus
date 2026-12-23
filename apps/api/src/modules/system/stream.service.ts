@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
-import type { RealtimeEvent } from '@polvo/shared';
+import type { RealtimeEvent } from '@octopus/shared';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../../common/auth/auth.types.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';

@@ -42,7 +42,7 @@ import {
   NETWORKS,
   type Network,
   type RealtimeEvent,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import request from 'supertest';
 import { AppException } from '../../src/common/app-exception.js';
 import type { Block, Profile, SocialAccount } from '../../src/generated/prisma/client.js';
@@ -409,7 +409,7 @@ export async function startOAuth(client: HttpVerbs, path: string): Promise<Start
   const authorizeUrl = new URL((response.body as { authorizeUrl: string }).authorizeUrl);
   const header = response.headers['set-cookie'] as string[] | string | undefined;
   const cookies = Array.isArray(header) ? header : header ? [header] : [];
-  const setCookie = cookies.find((cookie) => /polvo_oauth=/.test(cookie)) ?? '';
+  const setCookie = cookies.find((cookie) => /octopus_oauth=/.test(cookie)) ?? '';
   return {
     authorizeUrl,
     state: authorizeUrl.searchParams.get('state') ?? '',

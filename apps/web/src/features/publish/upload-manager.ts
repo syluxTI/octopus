@@ -6,7 +6,7 @@ import {
   type MediaAsset,
   type UploadPartResponse,
   type UploadSession,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { z } from 'zod';
 import { ApiError, apiFetch, apiUpload, isApiError } from '@/lib/api';
 import { getSelectedWorkspaceId } from '@/lib/workspace';

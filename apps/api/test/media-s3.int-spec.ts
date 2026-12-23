@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- o corpo das respostas do supertest é `any` */
 import { CreateBucketCommand } from '@aws-sdk/client-s3';
-import type { UploadSession } from '@polvo/shared';
+import type { UploadSession } from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createS3Client } from '../src/infra/storage/s3-storage.driver.js';
 import { StorageService } from '../src/infra/storage/storage.service.js';
@@ -23,7 +23,7 @@ import { until } from './infra/support.js';
 /**
  * O envio completo contra um serviço S3 de verdade (MinIO, por exemplo): o "navegador" manda as partes direto
  * pelas URLs pré-assinadas e a API conclui sem receber os ETags. Roda só com as variáveis definidas:
- *   S3_TEST_ENDPOINT, S3_TEST_ACCESS_KEY_ID, S3_TEST_SECRET_ACCESS_KEY, S3_TEST_BUCKET (padrão "polvo-test"),
+ *   S3_TEST_ENDPOINT, S3_TEST_ACCESS_KEY_ID, S3_TEST_SECRET_ACCESS_KEY, S3_TEST_BUCKET (padrão "octopus-test"),
  *   S3_TEST_REGION (padrão "us-east-1").
  */
 const endpoint = process.env['S3_TEST_ENDPOINT'];
@@ -47,7 +47,7 @@ describe.skipIf(!endpoint)('mídia com armazenamento S3 (serviço real em S3_TES
     const s3 = {
       S3_ENDPOINT: endpoint as string,
       S3_REGION: process.env['S3_TEST_REGION'] ?? 'us-east-1',
-      S3_BUCKET: process.env['S3_TEST_BUCKET'] ?? 'polvo-test',
+      S3_BUCKET: process.env['S3_TEST_BUCKET'] ?? 'octopus-test',
       S3_ACCESS_KEY_ID: process.env['S3_TEST_ACCESS_KEY_ID'] ?? '',
       S3_SECRET_ACCESS_KEY: process.env['S3_TEST_SECRET_ACCESS_KEY'] ?? '',
     };
@@ -140,7 +140,7 @@ describe.skipIf(!endpoint)('mídia com armazenamento S3 (serviço real em S3_TES
       expect(query.get('X-Amz-Expires')).toBe(String(6 * 3600));
       expect(query.get('X-Amz-SignedHeaders')).toBe('content-length;host');
 
-      // (b) O navegador pergunta antes (OPTIONS) se pode fazer o PUT a partir da origem do POLVO.
+      // (b) O navegador pergunta antes (OPTIONS) se pode fazer o PUT a partir da origem do Octopus.
       const preflight = await fetch(url, {
         method: 'OPTIONS',
         headers: { Origin: TEST_APP_URL, 'Access-Control-Request-Method': 'PUT' },

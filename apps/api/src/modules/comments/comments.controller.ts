@@ -7,7 +7,7 @@ import {
   type CommentSummary,
   type CommentSyncResponse,
   ROLE_GROUPS,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { Request } from 'express';
 import { ZodResponse } from 'nestjs-zod';
 import type { AuthContext } from '../../common/auth/auth.types.js';

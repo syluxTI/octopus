@@ -16,6 +16,7 @@ export function sha256Hex(value: string): string {
 
 /** Chave derivada do APP_SECRET para um propósito ("csrf", "login-email"...): um propósito nunca reaproveita a chave do outro. */
 export function deriveKey(secret: string, purpose: string): Buffer {
+  // O sal 'polvo' é do nome antigo do sistema e NÃO muda: trocá-lo mudaria todas as chaves derivadas.
   return Buffer.from(hkdfSync('sha256', secret, 'polvo', purpose, 32));
 }
 

@@ -1,4 +1,4 @@
-import type { Role } from '@polvo/shared';
+import type { Role } from '@octopus/shared';
 
 /**
  * Contexto de autenticação que o SessionGuard coloca em `request.auth` em toda rota não pública.

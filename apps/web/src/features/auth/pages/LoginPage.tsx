@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { loginRequestSchema, type LoginRequest } from '@polvo/shared';
+import { loginRequestSchema, type LoginRequest } from '@octopus/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useSearchParams } from 'react-router';
@@ -30,7 +30,7 @@ export default function LoginPage() {
   if (isLoading) {
     return (
       <div className="grid min-h-dvh place-items-center">
-        <Spinner size="lg" label="Carregando o POLVO" />
+        <Spinner size="lg" label="Carregando o Octopus" />
       </div>
     );
   }

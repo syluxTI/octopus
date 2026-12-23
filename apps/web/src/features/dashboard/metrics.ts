@@ -6,7 +6,7 @@ import {
   type Destination,
   type MetricTotals,
   type Network,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { formatNumber } from '@/design-system';
 
 /** Regras de leitura dos números do Dashboard (contracts/dashboard.ts): comparação e disponibilidade por rede. */

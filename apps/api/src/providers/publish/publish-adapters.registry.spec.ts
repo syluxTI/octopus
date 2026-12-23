@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import { type Destination, DESTINATION_NETWORK, DESTINATIONS } from '@polvo/shared';
+import { type Destination, DESTINATION_NETWORK, DESTINATIONS } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { AppConfig, AppConfigModule } from '../../config/app-config.js';
 import { loadEnv } from '../../config/env.js';

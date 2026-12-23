@@ -65,7 +65,7 @@ function setup(script: Script, state: Record<string, unknown> | null = null, now
     destination: 'FACEBOOK_REELS',
     credentials: { profileExternalId: PAGE_ID },
     media: fakeMedia({ sizeBytes: SIZE }),
-    text: { title: null, body: 'Descrição do Reel #polvo' },
+    text: { title: null, body: 'Descrição do Reel #octopus' },
     state,
   });
   return { adapter, session, ...network };
@@ -125,7 +125,7 @@ describe('FacebookPublishAdapter', () => {
       video_id: VIDEO_ID,
       upload_phase: 'finish',
       video_state: 'PUBLISHED',
-      description: 'Descrição do Reel #polvo',
+      description: 'Descrição do Reel #octopus',
     });
     // "uploading" gravado antes do envio; "finishing" antes do pedido de publicação.
     expect(session.steps).toEqual(['uploading', 'finishing', 'processing']);

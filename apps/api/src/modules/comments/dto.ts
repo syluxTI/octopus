@@ -7,7 +7,7 @@ import {
   commentSyncResponseSchema,
   replyCommentRequestSchema,
   updateCommentSettingsRequestSchema,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { createZodDto } from 'nestjs-zod';
 
 export class CommentListQueryDto extends createZodDto(commentListQuerySchema) {}

@@ -1,4 +1,4 @@
-import { CSRF_HEADER, WORKSPACE_HEADER } from '@polvo/shared';
+import { CSRF_HEADER, WORKSPACE_HEADER } from '@octopus/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -59,7 +59,7 @@ describe('casca autenticada', () => {
     expect(nav).toHaveClass('scroll-pills');
     // cabeçalho de três zonas
     const header = screen.getByRole('banner');
-    expect(header.querySelector('[data-zone="brand"]')).toContainElement(screen.getByRole('link', { name: 'POLVO: ir para o início' }));
+    expect(header.querySelector('[data-zone="brand"]')).toContainElement(screen.getByRole('link', { name: 'Octopus: ir para o início' }));
     expect(header.querySelector('[data-zone="nav"]')).toContainElement(nav);
     expect(header.querySelector('[data-zone="utilities"]')).toContainElement(screen.getByRole('button', { name: 'Perfil de Rafael Monteiro' }));
   });
@@ -218,7 +218,7 @@ describe('seletor de área de trabalho', () => {
     await waitFor(() => expect(selector).toHaveTextContent('Estúdio Aurora'));
     expect(sessionHeaders).toEqual([WS_OTHER.id]);
     expect(getSelectedWorkspaceId()).toBe(WS_OTHER.id);
-    expect(window.sessionStorage.getItem('polvo:workspace')).toBe(WS_OTHER.id);
+    expect(window.sessionStorage.getItem('octopus:workspace')).toBe(WS_OTHER.id);
     expect(await screen.findByText('Área de trabalho: Estúdio Aurora')).toBeInTheDocument();
 
     // as próximas requisições operam na área escolhida

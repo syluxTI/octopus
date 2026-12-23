@@ -1,4 +1,4 @@
-import { PHOTO_MAX_BYTES, PHOTO_MIME_TYPES, type User } from '@polvo/shared';
+import { PHOTO_MAX_BYTES, PHOTO_MIME_TYPES, type User } from '@octopus/shared';
 import {
   ArrowRight,
   Bell,
@@ -74,7 +74,7 @@ import {
   ROLE_LABELS,
   TARGET_STATUSES,
   USER_STATUSES,
-} from '@polvo/shared';
+} from '@octopus/shared';
 
 const demo = (label: string) => ({ label, onClick: () => notify.info('Exemplo da vitrine', label) });
 
@@ -574,7 +574,7 @@ export function FeedbackSection() {
             <Avatar name="Marina Duarte" size="sm" />
             <Avatar name="Rafael Monteiro" size="md" />
             <Avatar name="Beatriz Nogueira" size="lg" />
-            <Avatar name="Polvo" size="xl" />
+            <Avatar name="Octopus" size="xl" />
           </Specimen>
           <Specimen label="NetworkBadge · monograma da rede: md, sm, com o nome e com o sinal de atenção">
             {NETWORKS.map((network) => (

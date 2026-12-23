@@ -1,4 +1,4 @@
-import { NETWORK_LABELS, type Profile } from '@polvo/shared';
+import { NETWORK_LABELS, type Profile } from '@octopus/shared';
 import { ExternalLink } from 'lucide-react';
 import { Avatar, ConnectionStatusPill, formatCompact, notify, Switch } from '@/design-system';
 import { errorMessage } from '@/lib/api';

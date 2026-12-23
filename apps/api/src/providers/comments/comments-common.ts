@@ -1,4 +1,4 @@
-import { COMMENT_TEXT_MAX } from '@polvo/shared';
+import { COMMENT_TEXT_MAX } from '@octopus/shared';
 import { readString } from '../http/json.js';
 import type { NetworkComment } from './comment.types.js';
 

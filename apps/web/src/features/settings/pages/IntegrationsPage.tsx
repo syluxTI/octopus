@@ -37,7 +37,7 @@ export default function IntegrationsPage() {
         <CardHeader
           titleId={titleId}
           title="Integrações"
-          description="As chaves que ligam o POLVO aos aplicativos das redes e à inteligência artificial. Com elas gravadas aqui, ninguém precisa mexer no servidor."
+          description="As chaves que ligam o Octopus aos aplicativos das redes e à inteligência artificial. Com elas gravadas aqui, ninguém precisa mexer no servidor."
           className="mb-3"
         />
         <ul className="body-text flex list-disc flex-col gap-1 pl-5 text-fg-muted">

@@ -15,7 +15,7 @@ const page = (load: () => Promise<PageModule>): Pick<RouteObject, 'lazy'> => ({
 });
 
 /**
- * Rotas do POLVO. Cada aba tem a sua pasta em src/features/<aba>/ e a onda dona substitui o arquivo da página
+ * Rotas do Octopus. Cada aba tem a sua pasta em src/features/<aba>/ e a onda dona substitui o arquivo da página
  * lá dentro; este arquivo, os caminhos (paths.ts), os guardas e a casca são da coordenação. A API é quem
  * autoriza de fato.
  */

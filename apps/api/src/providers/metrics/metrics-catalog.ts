@@ -1,4 +1,4 @@
-import { type Destination, DESTINATION_NETWORK, DESTINATIONS, type Network, NETWORKS } from '@polvo/shared';
+import { type Destination, DESTINATION_NETWORK, DESTINATIONS, type Network, NETWORKS } from '@octopus/shared';
 import type { PostMetrics } from '../provider.types.js';
 
 /**
@@ -14,7 +14,7 @@ import type { PostMetrics } from '../provider.types.js';
  *   Facebook Reels    sem salvamentos (não há métrica de salvamento na referência de video_insights)
  *   TikTok            sem salvamentos (o objeto de vídeo não tem favoritos; só a Research API tem)
  *   YouTube / Shorts  sem salvamentos; compartilhamentos vêm da Analytics API, com atraso de 48 a 72 h
- *   Seguidores        as quatro redes informam o total atual do perfil; o ganho do dia é calculado pelo POLVO
+ *   Seguidores        as quatro redes informam o total atual do perfil; o ganho do dia é calculado pelo Octopus
  */
 export const POST_METRIC_KEYS = ['views', 'likes', 'comments', 'shares', 'saves'] as const;
 export type PostMetricKey = (typeof POST_METRIC_KEYS)[number];

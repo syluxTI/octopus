@@ -6,7 +6,7 @@ import {
   type NetworkIntegration,
   type SaveAiIntegrationRequest,
   type SaveNetworkIntegrationRequest,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { formatDateTime, formatNumber, pluralize, type StatusTone } from '@/design-system';
 import { errorMessage, isApiError } from '@/lib/api';
 

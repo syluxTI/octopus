@@ -10,7 +10,7 @@
  * Cada método devolve o `Test` do supertest (encadeie `.send()`, `.attach()`, `.set()`, `.expect()`).
  * Para omitir o CSRF de propósito use `client.agent` (o agente bruto, que só carrega o cookie).
  */
-import { CSRF_HEADER, type SessionResponse, WORKSPACE_HEADER } from '@polvo/shared';
+import { CSRF_HEADER, type SessionResponse, WORKSPACE_HEADER } from '@octopus/shared';
 import request from 'supertest';
 import type { TestApp } from './app.js';
 

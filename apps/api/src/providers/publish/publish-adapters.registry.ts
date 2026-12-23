@@ -6,7 +6,7 @@ import {
   DESTINATIONS,
   NETWORKS,
   type Network,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { AppConfig } from '../../config/app-config.js';
 import { IntegrationSettings } from '../../modules/integrations/integration-settings.js';
 import { ProviderHttpClient } from '../http/provider-http.js';

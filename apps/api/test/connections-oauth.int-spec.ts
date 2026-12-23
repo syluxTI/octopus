@@ -8,7 +8,7 @@ import {
   facebookPagesResponseSchema,
   type Network,
   pageConflictSchema,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppConfig } from '../src/config/app-config.js';
 import { EphemeralStore } from '../src/infra/redis/ephemeral-store.js';
@@ -101,7 +101,7 @@ describe('login oficial das redes e conexões', () => {
       expect(login.authorizeUrl.searchParams.has('code_challenge')).toBe(false); // Instagram não usa PKCE
       expect(login.authorizeUrl.searchParams.has('login_hint')).toBe(false);
 
-      expect(login.setCookie).toMatch(/^polvo_oauth=[A-Za-z0-9_-]{43,};/);
+      expect(login.setCookie).toMatch(/^octopus_oauth=[A-Za-z0-9_-]{43,};/);
       expect(login.setCookie).toMatch(/; HttpOnly/i);
       expect(login.setCookie).toMatch(/; SameSite=Lax/i);
       expect(login.setCookie).toMatch(/; Path=\/api\/v1\/oauth\/instagram\/callback(;|$)/);
@@ -137,7 +137,7 @@ describe('login oficial das redes e conexões', () => {
       const config = new AppConfig({
         ...ctx.config.env,
         COOKIE_SECURE: true,
-        APP_URL: 'https://polvo.exemplo.com',
+        APP_URL: 'https://octopus.exemplo.com',
       });
       const production = new OAuthFlowService(
         ctx.prisma,
@@ -150,7 +150,7 @@ describe('login oficial das redes e conexões', () => {
         ctx.app.get(ConnectionStateService),
         ctx.app.get(ConnectionsService),
       );
-      expect(production.flowCookieName).toBe('__Secure-polvo_oauth');
+      expect(production.flowCookieName).toBe('__Secure-octopus_oauth');
       expect(production.flowCookieOptions('YOUTUBE')).toEqual({
         httpOnly: true,
         sameSite: 'lax',
@@ -227,7 +227,7 @@ describe('login oficial das redes e conexões', () => {
       );
       expect(back.text).not.toMatch(SECRET_PATTERN);
       // O cookie do fluxo serve a um retorno só: volta apagado.
-      expect(String(back.headers['set-cookie'])).toMatch(/polvo_oauth=;.*Expires=Thu, 01 Jan 1970/);
+      expect(String(back.headers['set-cookie'])).toMatch(/octopus_oauth=;.*Expires=Thu, 01 Jan 1970/);
       expect(provider.calls.exchangeCode).toEqual([
         { code: 'codigo-ig-1', redirectUri: `${TEST_APP_URL}/api/v1/oauth/instagram/callback` },
       ]);
@@ -467,7 +467,7 @@ describe('login oficial das redes e conexões', () => {
           ctx,
           'instagram',
           { state: third.state, code: 'codigo-1' },
-          'polvo_oauth=valor-forjado',
+          'octopus_oauth=valor-forjado',
         ),
       );
       expect(ctx.providers.of('INSTAGRAM').calls.exchangeCode).toEqual([]);

@@ -1,4 +1,4 @@
-import { CSRF_HEADER, WORKSPACE_HEADER } from '@polvo/shared';
+import { CSRF_HEADER, WORKSPACE_HEADER } from '@octopus/shared';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';

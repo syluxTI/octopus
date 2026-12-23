@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { SessionResponse } from '@polvo/shared';
+import type { SessionResponse } from '@octopus/shared';
 import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button, Field, InlineAlert, PasswordInput } from '@/design-system';

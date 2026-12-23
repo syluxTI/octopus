@@ -10,7 +10,7 @@ import {
   type TargetCounts,
   TARGET_STATUS_GROUP,
   type TargetStatus,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { mediaContentUrl, mediaThumbnailUrl } from '../media/media-access.js';
 

@@ -15,7 +15,7 @@ import { DESTINATIONS } from './enums.js';
 
 describe('regras das redes', () => {
   it('conta hashtags e menções sem confundir com e-mail ou entidade', () => {
-    expect(countHashtags('Oi #polvo #Promoção2026 e fulano#nao &#39;')).toBe(2);
+    expect(countHashtags('Oi #octopus #Promoção2026 e fulano#nao &#39;')).toBe(2);
     expect(countMentions('fala @loja.oficial e @maria, contato@empresa.com')).toBe(2);
   });
 

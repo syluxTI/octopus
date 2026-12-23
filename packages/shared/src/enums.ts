@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Enums do POLVO — idênticos aos de apps/api/prisma/schema.prisma — com os rótulos pt-BR usados nas telas
+ * Enums do Octopus — idênticos aos de apps/api/prisma/schema.prisma — com os rótulos pt-BR usados nas telas
  * e os mapas que relacionam rede, destino e tipo de perfil.
  */
 
@@ -34,7 +34,7 @@ export const NETWORK_LABELS: Record<Network, string> = {
   YOUTUBE: 'YouTube',
 };
 
-/** Destino = formato publicado. São as 5 saídas do POLVO, nesta ordem nas telas. */
+/** Destino = formato publicado. São as 5 saídas do Octopus, nesta ordem nas telas. */
 export const DESTINATIONS = [
   'INSTAGRAM_REELS',
   'TIKTOK_VIDEO',

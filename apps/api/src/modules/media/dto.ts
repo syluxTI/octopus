@@ -6,7 +6,7 @@ import {
   uploadPartParamsSchema,
   uploadPartResponseSchema,
   uploadSessionSchema,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { createZodDto } from 'nestjs-zod';
 
 export class MediaAssetDto extends createZodDto(mediaAssetSchema) {}

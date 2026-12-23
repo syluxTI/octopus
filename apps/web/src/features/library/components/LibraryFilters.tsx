@@ -6,7 +6,7 @@ import {
   type Destination,
   type Profile,
   type PublicationStatus,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { SlidersHorizontal } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {

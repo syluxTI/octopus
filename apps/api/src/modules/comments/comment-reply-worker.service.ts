@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { NETWORK_LABELS, supportsComments } from '@polvo/shared';
+import { NETWORK_LABELS, supportsComments } from '@octopus/shared';
 import { AppConfig } from '../../config/app-config.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { CommentsReplyMessage } from '../../infra/amqp/messages.js';

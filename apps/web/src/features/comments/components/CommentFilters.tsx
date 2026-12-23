@@ -5,7 +5,7 @@ import {
   type CommentNetwork,
   type CommentSummary,
   type Profile,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { useMemo } from 'react';
 import {
   Card,

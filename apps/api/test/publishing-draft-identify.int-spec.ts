@@ -6,7 +6,7 @@
  *   b) webhook               POST /api/v1/webhooks/tiktok, com a assinatura `TikTok-Signature`;
  *   c) lista de vídeos       reserva, quando a rede diz "concluído" sem dar o id do post.
  */
-import type { Destination, Network } from '@polvo/shared';
+import type { Destination, Network } from '@octopus/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Prisma } from '../src/generated/prisma/client.js';
 import { MetricsCollectorService } from '../src/modules/metrics/metrics-collector.service.js';
@@ -420,7 +420,7 @@ describe('webhook do TikTok — eventos', () => {
         where: { workspaceId, action: AUDIT_TIKTOK_AUTHORIZATION_REMOVED, entityId: profile.id },
       }),
     ).toBe(1);
-    // Conta que o POLVO não conhece: ignorado.
+    // Conta que o Octopus não conhece: ignorado.
     expect(
       (await send(eventBody('authorization.removed', '{"reason":2}', { openId: 'conta-desconhecida' }))).status,
     ).toBe(200);

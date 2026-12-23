@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       // Os testes usam o FONTE do pacote compartilhado: não exigem build prévio.
-      '@polvo/shared': path.resolve(import.meta.dirname, '../../packages/shared/src/index.ts'),
+      '@octopus/shared': path.resolve(import.meta.dirname, '../../packages/shared/src/index.ts'),
     },
   },
   test: {

@@ -1,4 +1,4 @@
-import { changePasswordRequestSchema, PASSWORD_MIN_LENGTH } from '@polvo/shared';
+import { changePasswordRequestSchema, PASSWORD_MIN_LENGTH } from '@octopus/shared';
 import { z } from 'zod';
 
 /**

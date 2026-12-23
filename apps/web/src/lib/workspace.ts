@@ -3,7 +3,7 @@
  * A escolha vale para a sessão do navegador (sessionStorage): some ao fechar a aba ou sair.
  * `null` = a área do próprio usuário (nenhum cabeçalho é enviado).
  */
-const STORAGE_KEY = 'polvo:workspace';
+const STORAGE_KEY = 'octopus:workspace';
 
 let selected: string | null | undefined;
 

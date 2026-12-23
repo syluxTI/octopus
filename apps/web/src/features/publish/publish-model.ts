@@ -27,7 +27,7 @@ import {
   type Profile,
   type TargetInvalidReason,
   type TextIssue,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { formatNumber } from '@/design-system';
 import { statusReasonOf } from '@/features/connections/connection-view';
 import { errorMessage, isApiError } from '@/lib/api';

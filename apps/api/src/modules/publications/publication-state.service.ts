@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Destination, PublicationStatus, TargetStatus } from '@polvo/shared';
+import type { Destination, PublicationStatus, TargetStatus } from '@octopus/shared';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RealtimeBus } from '../../infra/realtime/realtime-bus.js';
 import { derivePublicationState } from './publication-state.js';

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- o corpo das respostas do supertest é `any` */
-import type { MediaAsset, MediaListResponse, UploadSession } from '@polvo/shared';
+import type { MediaAsset, MediaListResponse, UploadSession } from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StorageService } from '../src/infra/storage/storage.service.js';
 import { StorageError } from '../src/infra/storage/storage.types.js';

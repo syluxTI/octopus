@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import { NETWORKS } from '@polvo/shared';
+import { NETWORKS } from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { AppException } from '../common/app-exception.js';
 import { AppConfig, AppConfigModule } from '../config/app-config.js';
@@ -47,7 +47,7 @@ function build(env: Record<string, string>): {
 const registry = (env: Record<string, string>): OAuthProvidersRegistry => build(env).providers;
 
 const authorizeUrl = (providers: OAuthProvidersRegistry, network: 'FACEBOOK' | 'YOUTUBE'): string =>
-  providers.get(network).buildAuthorizeUrl({ state: 's', redirectUri: 'https://polvo.teste/cb' });
+  providers.get(network).buildAuthorizeUrl({ state: 's', redirectUri: 'https://octopus.teste/cb' });
 
 describe('OAuthProvidersRegistry', () => {
   it('com a simulação ligada, as quatro redes usam o provedor de simulação', () => {
@@ -104,7 +104,7 @@ describe('OAuthProvidersRegistry', () => {
     expect(providers.get('TIKTOK')).toBeInstanceOf(TikTokOAuthProvider);
     expect(providers.get('YOUTUBE')).toBeInstanceOf(YouTubeOAuthProvider);
     expect(
-      providers.get('FACEBOOK').buildAuthorizeUrl({ state: 's', redirectUri: 'https://polvo.teste/cb' }),
+      providers.get('FACEBOOK').buildAuthorizeUrl({ state: 's', redirectUri: 'https://octopus.teste/cb' }),
     ).toContain('https://www.facebook.com/v27.0/dialog/oauth?client_id=meta-app-1');
   });
 

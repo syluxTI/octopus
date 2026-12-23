@@ -1,4 +1,4 @@
-import type { LegalInfoResponse } from '@polvo/shared';
+import type { LegalInfoResponse } from '@octopus/shared';
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { PATHS } from '@/app/paths';
@@ -18,7 +18,7 @@ export interface LegalContext {
   appUrl: string | null;
 }
 
-const FALLBACK: LegalContext = { appName: 'POLVO', companyName: null, contactEmail: null, appUrl: null };
+const FALLBACK: LegalContext = { appName: 'Octopus', companyName: null, contactEmail: null, appUrl: null };
 
 function toContext(info: LegalInfoResponse | undefined): LegalContext {
   if (!info) return FALLBACK;

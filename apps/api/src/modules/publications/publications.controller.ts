@@ -6,7 +6,7 @@ import {
   type PublicationDetail,
   type PublicationListResponse,
   ROLE_GROUPS,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { Request } from 'express';
 import { ZodResponse } from 'nestjs-zod';
 import type { AuthContext, AuthWorkspace } from '../../common/auth/auth.types.js';

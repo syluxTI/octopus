@@ -3,7 +3,7 @@ import { pluralize, type PillNavItem } from '@/design-system';
 import { PATHS } from './paths';
 
 /**
- * As abas do POLVO: as cinco do documento de requisitos e, depois da Biblioteca, Comentários (Onda 6). O selo de
+ * As abas do Octopus: as cinco do documento de requisitos e, depois da Biblioteca, Comentários (Onda 6). O selo de
  * comentários pendentes é acrescentado pela casca (AppShell), que conhece a contagem.
  */
 export const MAIN_NAV: readonly PillNavItem[] = [

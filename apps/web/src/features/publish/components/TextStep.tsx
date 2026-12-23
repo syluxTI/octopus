@@ -7,7 +7,7 @@ import {
   DESTINATION_RULES,
   fallbackDestinationText,
   type Destination,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { CircleAlert, Copy, RotateCcw, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -309,7 +309,7 @@ export function TextStep({
                 .
               </>
             ) : (
-              'Para ligar a adaptação, fale com o administrador do POLVO.'
+              'Para ligar a adaptação, fale com o administrador do Octopus.'
             )}
           </InlineAlert>
         ) : (

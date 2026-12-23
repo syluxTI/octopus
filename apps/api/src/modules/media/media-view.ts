@@ -1,4 +1,4 @@
-import { checkMediaCompatibility, DESTINATIONS, type MediaAsset as MediaAssetDto } from '@polvo/shared';
+import { checkMediaCompatibility, DESTINATIONS, type MediaAsset as MediaAssetDto } from '@octopus/shared';
 import { AppException } from '../../common/app-exception.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { DbClient } from '../../infra/prisma/prisma.service.js';

@@ -1,4 +1,4 @@
-import { COMMENT_BLOCKLIST_TERM_MAX, COMMENT_TONE_MAX } from '@polvo/shared';
+import { COMMENT_BLOCKLIST_TERM_MAX, COMMENT_TONE_MAX } from '@octopus/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';

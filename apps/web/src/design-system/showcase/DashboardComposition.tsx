@@ -116,7 +116,7 @@ const GRID: KpiGridItem[] = [
 ];
 
 /**
- * Reprodução da Figura 1 do guia com dados de exemplo do POLVO: cabeçalho de três zonas, zona superior em
+ * Reprodução da Figura 1 do guia com dados de exemplo do Octopus: cabeçalho de três zonas, zona superior em
  * 4/8 colunas (número principal + medidor e dois cartões · grade 3×2) e zona inferior escura com o gráfico
  * histórico e o carrossel. É a referência visual da aba Dashboard.
  */

@@ -1,4 +1,4 @@
-import { type AiModelSource, type IntegrationSource, NETWORKS, type Network } from '@polvo/shared';
+import { type AiModelSource, type IntegrationSource, NETWORKS, type Network } from '@octopus/shared';
 import type { Env } from '../../config/env.js';
 
 /**

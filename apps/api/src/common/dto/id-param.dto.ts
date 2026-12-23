@@ -1,4 +1,4 @@
-import { idSchema } from '@polvo/shared';
+import { idSchema } from '@octopus/shared';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 

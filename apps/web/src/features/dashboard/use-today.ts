@@ -1,4 +1,4 @@
-import { appDay } from '@polvo/shared';
+import { appDay } from '@octopus/shared';
 import { useSyncExternalStore } from 'react';
 
 const CHECK_EVERY_MS = 60_000;

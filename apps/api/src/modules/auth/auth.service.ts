@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { LoginRequest, SessionResponse } from '@polvo/shared';
+import type { LoginRequest, SessionResponse } from '@octopus/shared';
 import type { Request } from 'express';
 import { AppException } from '../../common/app-exception.js';
 import type { AuthContext, AuthWorkspace } from '../../common/auth/auth.types.js';

@@ -16,7 +16,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { UploadSession } from '@polvo/shared';
+import type { UploadSession } from '@octopus/shared';
 import type { Response } from 'supertest';
 import type { MediaAsset } from '../../src/generated/prisma/client.js';
 import { StorageService } from '../../src/infra/storage/storage.service.js';
@@ -28,7 +28,7 @@ const run = promisify(execFile);
 const ffmpegPath = createRequire(import.meta.url)('ffmpeg-static') as string;
 
 /** Mude o sufixo ao alterar as receitas, para não reaproveitar arquivos antigos. */
-const CACHE_DIR = path.join(tmpdir(), 'polvo-test-videos-v1');
+const CACHE_DIR = path.join(tmpdir(), 'octopus-test-videos-v1');
 
 const testPattern = (size: string): string[] => [
   '-f',

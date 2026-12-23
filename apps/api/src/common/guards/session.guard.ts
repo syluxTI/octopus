@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { idSchema, STREAM_WORKSPACE_PARAM, WORKSPACE_HEADER } from '@polvo/shared';
+import { idSchema, STREAM_WORKSPACE_PARAM, WORKSPACE_HEADER } from '@octopus/shared';
 import type { Request, Response } from 'express';
 import { AppConfig } from '../../config/app-config.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';

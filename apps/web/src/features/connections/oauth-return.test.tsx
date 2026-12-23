@@ -126,7 +126,7 @@ describe('Conexões — retorno do login oficial', () => {
     const route = returnRoute(`bloco=${BLOCK_CENTRO.id}&rede=tiktok&resultado=erro&codigo=PROVIDER_NOT_CONFIGURED`);
     const client = await openConnections({ route });
     let alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('O TikTok não está configurado neste servidor. Fale com o administrador do POLVO.');
+    expect(alert).toHaveTextContent('O TikTok não está configurado neste servidor. Fale com o administrador do Octopus.');
     expect(within(alert).queryByRole('link')).not.toBeInTheDocument();
     client.app.unmount();
 

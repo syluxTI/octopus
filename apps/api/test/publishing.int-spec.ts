@@ -1,4 +1,4 @@
-import type { Network } from '@polvo/shared';
+import type { Network } from '@octopus/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AmqpPublishError, AmqpService } from '../src/infra/amqp/amqp.service.js';
 import { MediaPurgedError } from '../src/modules/media/media-access.js';
@@ -145,7 +145,7 @@ describe('envio das publicações (agendador e consumidores)', () => {
     const tiktokCall = ctx.adapters.callsFor(tiktok.profile.externalId)[0]!;
     expect(tiktokCall.accessToken).toBe(tiktok.tokens.accessToken);
     expect(tiktokCall.state).toBeNull();
-    expect(tiktokCall.text).toEqual({ title: null, body: 'Legenda de teste para TIKTOK_VIDEO #polvo' });
+    expect(tiktokCall.text).toEqual({ title: null, body: 'Legenda de teste para TIKTOK_VIDEO #octopus' });
     // TikTok como rascunho (D15): sem opções; as antigas gravadas são ignoradas.
     expect(tiktokCall.options).toEqual({});
     const youtubeCalls = ctx.adapters.callsFor(youtube.profile.externalId);
@@ -229,7 +229,7 @@ describe('envio das publicações (agendador e consumidores)', () => {
     // Entrega sem texto próprio: vale o texto do destino.
     expect(callOf(second.profile.externalId)?.text).toEqual({
       title: null,
-      body: 'Legenda de teste para TIKTOK_VIDEO #polvo',
+      body: 'Legenda de teste para TIKTOK_VIDEO #octopus',
     });
   });
 
@@ -369,7 +369,7 @@ describe('envio das publicações (agendador e consumidores)', () => {
     ctx.tuning.retryBaseSeconds = 0.7;
     const facebook = await connect('FACEBOOK');
     const key = facebook.profile.externalId;
-    ctx.adapters.script(key, new Error('ECONNRESET ao gravar em /var/polvo/segredo-interno'));
+    ctx.adapters.script(key, new Error('ECONNRESET ao gravar em /var/octopus/segredo-interno'));
     const { targets } = await publish([{ profile: facebook.profile }]);
 
     const retrying = await waitForTarget(ctx, targets[0]!.id, (target) => target.attempts === 1);

@@ -35,7 +35,7 @@ const SECTIONS = [
 ] as const;
 
 /**
- * /design-system — vitrine do design system do POLVO: todos os componentes e variações, com dados de exemplo.
+ * /design-system — vitrine do design system do Octopus: todos os componentes e variações, com dados de exemplo.
  * Disponível em desenvolvimento ou para ADMIN. É aqui que o visual é aprovado antes de as abas serem montadas.
  */
 export default function ShowcasePage() {
@@ -72,7 +72,7 @@ export default function ShowcasePage() {
         <div className="max-w-prose-box">
           <h1 className="display-score text-fg">Design system</h1>
           <p className="body-text mt-3 text-fg-muted">
-            O guia visual do POLVO em código: tokens, tipografia, superfícies e componentes que montam as cinco abas.
+            O guia visual do Octopus em código: tokens, tipografia, superfícies e componentes que montam as cinco abas.
             Tudo aqui usa dados de exemplo.
           </p>
         </div>
@@ -80,7 +80,7 @@ export default function ShowcasePage() {
         <ShowcaseSection
           id="composicao"
           title="Composição de referência"
-          description="Figura 1 do guia com dados de exemplo do POLVO: zona superior em 4/8 colunas (número principal com medidor e dois cartões · grade 3×2 com um destaque) e zona inferior escura com o gráfico histórico e o carrossel. Estreite a janela para ver a adaptação ao celular."
+          description="Figura 1 do guia com dados de exemplo do Octopus: zona superior em 4/8 colunas (número principal com medidor e dois cartões · grade 3×2 com um destaque) e zona inferior escura com o gráfico histórico e o carrossel. Estreite a janela para ver a adaptação ao celular."
         >
           <DashboardComposition />
         </ShowcaseSection>

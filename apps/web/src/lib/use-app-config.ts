@@ -1,4 +1,4 @@
-import { appConfigResponseSchema, type AppConfigResponse } from '@polvo/shared';
+import { appConfigResponseSchema, type AppConfigResponse } from '@octopus/shared';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from './api';
 import { queryKeys } from './query-keys';

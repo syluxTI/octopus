@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream';
-import type { Destination, DestinationOptions } from '@polvo/shared';
+import type { Destination, DestinationOptions } from '@octopus/shared';
 import { parseJsonSafe } from '../../http/json.js';
 import { type FetchLike, ProviderHttpClient } from '../../http/provider-http.js';
 import type {
@@ -69,7 +69,7 @@ export function fakeMedia(options: FakeMediaOptions = {}): FakeMedia {
       publicUrlTtls.push(ttlSeconds);
       return Promise.resolve(
         options.publicUrl === undefined
-          ? 'https://arquivos.polvo.teste/videos/abc.mp4?assinatura=xyz'
+          ? 'https://arquivos.octopus.teste/videos/abc.mp4?assinatura=xyz'
           : options.publicUrl,
       );
     },
@@ -111,7 +111,7 @@ export class PublishSession {
         ...this.base.credentials,
       },
       media: this.media,
-      text: this.base.text ?? { title: null, body: 'Legenda do vídeo #polvo' },
+      text: this.base.text ?? { title: null, body: 'Legenda do vídeo #octopus' },
       options: (this.base.options ?? {}) as DestinationOptions,
       state: this.current === null ? null : structuredClone(this.current),
       saveState: (state) => {

@@ -1,6 +1,6 @@
 import { Controller, Get, Param, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ROLE_GROUPS } from '@polvo/shared';
+import { ROLE_GROUPS } from '@octopus/shared';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../../common/auth/auth.types.js';
 import { Auth, RawResponse, Roles } from '../../common/decorators/index.js';

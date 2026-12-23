@@ -1,4 +1,4 @@
-import { addDays, APP_TIMEZONE, appDateTimeToUtc, appDay } from '@polvo/shared';
+import { addDays, APP_TIMEZONE, appDateTimeToUtc, appDay } from '@octopus/shared';
 import { formatDate, formatShortDate, formatTime } from '@/design-system';
 
 /** Datas do Dashboard: os filtros trafegam como dias de calendário de Brasília ("2026-12-02"). */

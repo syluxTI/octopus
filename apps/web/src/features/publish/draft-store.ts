@@ -10,7 +10,7 @@ import {
   type MediaAsset,
   type PublicationMode,
   type YoutubeOptions,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { formatBytes } from '@/design-system';
 import { errorMessage, getCsrfToken, isApiError } from '@/lib/api';
 import { getSelectedWorkspaceId } from '@/lib/workspace';
@@ -302,7 +302,7 @@ export class PublishDraftStore {
     try {
       const dimensions = await videoProbe.read(entry.file);
       if (dimensions && isClearlyNotVertical(dimensions)) {
-        warning = `Este vídeo parece não ser vertical (${dimensions.width} × ${dimensions.height}). O POLVO só publica vídeos verticais em 9:16, e o servidor confere ao receber o arquivo.`;
+        warning = `Este vídeo parece não ser vertical (${dimensions.width} × ${dimensions.height}). O Octopus só publica vídeos verticais em 9:16, e o servidor confere ao receber o arquivo.`;
       }
     } catch {
       // Sem leitura no navegador não há aviso: o servidor decide.

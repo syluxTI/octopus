@@ -6,7 +6,7 @@ import {
   DESTINATIONS,
   utf8Length,
   validateDestinationText,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { describe, expect, it } from 'vitest';
 import { cutToLimit, fitDestinationText, limitHashtags, limitMentions } from './fit-text.js';
 

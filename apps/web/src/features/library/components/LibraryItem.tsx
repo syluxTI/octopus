@@ -1,4 +1,4 @@
-import { DESTINATION_LABELS, DESTINATION_NETWORK, type Publication } from '@polvo/shared';
+import { DESTINATION_LABELS, DESTINATION_NETWORK, type Publication } from '@octopus/shared';
 import { Repeat2 } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';

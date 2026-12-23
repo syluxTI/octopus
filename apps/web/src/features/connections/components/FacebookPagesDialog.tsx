@@ -1,4 +1,4 @@
-import type { Block, Connection, FacebookPageOption } from '@polvo/shared';
+import type { Block, Connection, FacebookPageOption } from '@octopus/shared';
 import { Flag } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -212,7 +212,7 @@ function OpenFacebookPagesDialog({ target, onClose }: { target: FacebookPagesTar
             as="h3"
             icon={<Flag />}
             title="Nenhuma fanpage encontrada"
-            description={`A conta ${connection.displayName} não administra nenhuma Página do Facebook, ou nenhuma foi liberada no login. Reconecte o Facebook e marque as Páginas que o POLVO pode usar.`}
+            description={`A conta ${connection.displayName} não administra nenhuma Página do Facebook, ou nenhuma foi liberada no login. Reconecte o Facebook e marque as Páginas que o Octopus pode usar.`}
             className="py-6"
           />
         ) : (

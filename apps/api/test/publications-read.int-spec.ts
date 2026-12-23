@@ -5,7 +5,7 @@ import {
   publicationDetailSchema,
   type PublicationListResponse,
   publicationListResponseSchema,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type ConnectionFixture,

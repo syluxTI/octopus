@@ -1,4 +1,4 @@
-import type { Comment, CommentSettings, commentProfileSchema } from '@polvo/shared';
+import type { Comment, CommentSettings, commentProfileSchema } from '@octopus/shared';
 import type { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { mediaThumbnailUrl } from '../media/media-access.js';

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- o corpo das respostas do supertest é `any` */
-import { workspaceListResponseSchema, workspaceSchema } from '@polvo/shared';
+import { workspaceListResponseSchema, workspaceSchema } from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   anonymous,

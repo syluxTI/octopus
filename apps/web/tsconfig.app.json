@@ -11,7 +11,7 @@
     "noEmit": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@polvo/shared": ["../../packages/shared/src/index.ts"]
+      "@octopus/shared": ["../../packages/shared/src/index.ts"]
     },
     "moduleDetection": "force",
     "noUnusedLocals": true,

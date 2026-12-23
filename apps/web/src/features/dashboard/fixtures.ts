@@ -11,7 +11,7 @@ import {
   type Period,
   type TimeseriesDay,
   type TopVideo,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { countDays } from './filters';
 
 /** Dados de exemplo dos testes do Dashboard, sempre no formato do contrato (contracts/dashboard.ts). */

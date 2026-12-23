@@ -1,4 +1,4 @@
-import type { DashboardSummary, Destination } from '@polvo/shared';
+import type { DashboardSummary, Destination } from '@octopus/shared';
 import { Bookmark, Heart, MessageCircle, Share2 } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { Card, KpiValue, Skeleton, splitCompact } from '@/design-system';

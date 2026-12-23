@@ -76,7 +76,7 @@ export class PublishingTuning {
   rateLimitMaxSeconds = 25 * HOUR;
   /** Nova conferência quando o limite só está cheio por causa de envios ainda em andamento. */
   limitRecheckSeconds = MINUTE;
-  /** Folga somada ao momento da liberação (relógios diferentes entre o POLVO e a rede). */
+  /** Folga somada ao momento da liberação (relógios diferentes entre o Octopus e a rede). */
   limitReleaseMarginSeconds = 5;
   /** Teto da espera total por liberação de limite; depois a entrega falha com o motivo. */
   maxLimitWaitSeconds = 48 * HOUR;

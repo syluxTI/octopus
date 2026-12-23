@@ -92,7 +92,7 @@ function setup(
     destination: 'TIKTOK_VIDEO',
     credentials: { profileExternalId: 'open-id-1' },
     media: extra.media ?? fakeMedia({ sizeBytes: SIZE }),
-    text: { title: null, body: 'Legenda do vídeo #polvo @mencao' },
+    text: { title: null, body: 'Legenda do vídeo #octopus @mencao' },
     options: extra.options ?? {},
     state: extra.state ?? null,
   });

@@ -1,4 +1,4 @@
-import { NETWORK_LABELS } from '@polvo/shared';
+import { NETWORK_LABELS } from '@octopus/shared';
 import { MessageCircle, MessageCircleOff, RefreshCw, SearchX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -86,7 +86,7 @@ const EMPTY_BOX: Record<CommentBox, { title: string; description: string }> = {
   },
   all: {
     title: 'Ainda não há comentários',
-    description: 'Os comentários das publicações feitas pelo POLVO aparecem aqui depois da primeira coleta.',
+    description: 'Os comentários das publicações feitas pelo Octopus aparecem aqui depois da primeira coleta.',
   },
 };
 
@@ -272,7 +272,7 @@ export default function CommentsPage() {
           <div className="min-w-0 flex-1 basis-64">
             <h2 className="section-title text-fg">A coleta de comentários está desligada</h2>
             <p className="body-text mt-1 text-fg-muted">
-              Enquanto estiver desligada, o POLVO não busca comentários novos nesta área de trabalho. Ligue nas
+              Enquanto estiver desligada, o Octopus não busca comentários novos nesta área de trabalho. Ligue nas
               preferências de comentários; nenhuma resposta sai sem a sua aprovação.
             </p>
           </div>
@@ -285,7 +285,7 @@ export default function CommentsPage() {
       {withoutPermission.length > 0 ? (
         <InlineAlert title="Perfis sem permissão de comentários">
           {withoutPermission.length === 1 ? 'Este perfil foi conectado' : 'Estes perfis foram conectados'} antes de o
-          POLVO pedir a permissão de comentários:{' '}
+          Octopus pedir a permissão de comentários:{' '}
           <strong>
             {withoutPermission.map((profile) => `${profile.name} (${NETWORK_LABELS[profile.network]})`).join(', ')}
           </strong>

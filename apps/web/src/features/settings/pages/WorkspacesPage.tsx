@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createWorkspaceRequestSchema, type CreateWorkspaceRequest, type Workspace } from '@polvo/shared';
+import { createWorkspaceRequestSchema, type CreateWorkspaceRequest, type Workspace } from '@octopus/shared';
 import { Building2, Ellipsis, Pencil, Plus, Power, PowerOff } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';

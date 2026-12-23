@@ -80,7 +80,7 @@ export interface TestAppOptions {
 
 export async function createTestApp(env: EnvOverrides = {}, options: TestAppOptions = {}): Promise<TestApp> {
   const database = await createTestDatabase();
-  const storageDir = mkdtempSync(path.join(tmpdir(), 'polvo-test-'));
+  const storageDir = mkdtempSync(path.join(tmpdir(), 'octopus-test-'));
   const config = new AppConfig(buildTestEnv(database, env, storageDir));
   const builder = Test.createTestingModule({ imports: [AppModule] }).overrideProvider(AppConfig).useValue(config);
   const moduleRef = await (options.configure?.(builder) ?? builder).compile();

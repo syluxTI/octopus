@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { type ErrorKind, NETWORK_LABELS, type Network } from '@polvo/shared';
+import { type ErrorKind, NETWORK_LABELS, type Network } from '@octopus/shared';
 import { ProviderError } from '../provider.types.js';
 
 /**

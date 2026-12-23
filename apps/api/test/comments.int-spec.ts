@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
-import type { CommentNetwork, CommentStatus, Network } from '@polvo/shared';
+import type { CommentNetwork, CommentStatus, Network } from '@octopus/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Comment as CommentRow } from '../src/generated/prisma/client.js';
 import { CommentReplyWorkerService } from '../src/modules/comments/comment-reply-worker.service.js';

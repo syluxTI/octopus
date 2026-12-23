@@ -1,4 +1,4 @@
-import type { PublicationDetail } from '@polvo/shared';
+import type { PublicationDetail } from '@octopus/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

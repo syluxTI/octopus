@@ -1,4 +1,4 @@
-import { adaptTextRequestSchema, adaptTextResponseSchema } from '@polvo/shared';
+import { adaptTextRequestSchema, adaptTextResponseSchema } from '@octopus/shared';
 import { createZodDto } from 'nestjs-zod';
 
 export class AdaptTextRequestDto extends createZodDto(adaptTextRequestSchema) {}

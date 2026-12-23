@@ -5,7 +5,7 @@ import {
   NETWORK_LABELS,
   type Block,
   type Destination,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Field, IconButton, Input, PillSelector, Select, type SelectOption } from '@/design-system';

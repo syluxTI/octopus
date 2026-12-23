@@ -5,7 +5,7 @@ import {
   type SessionResponse,
   type SessionUser,
   type WorkspaceRef,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { discardDraft } from '@/features/publish/draft-guard';

@@ -1,4 +1,4 @@
-import { CSRF_HEADER, NETWORKS, type AppConfigResponse, type Block, type Role } from '@polvo/shared';
+import { CSRF_HEADER, NETWORKS, type AppConfigResponse, type Block, type Role } from '@octopus/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';

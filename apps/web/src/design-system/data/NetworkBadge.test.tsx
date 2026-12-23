@@ -1,4 +1,4 @@
-import { NETWORK_LABELS, NETWORKS } from '@polvo/shared';
+import { NETWORK_LABELS, NETWORKS } from '@octopus/shared';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { NetworkBadge } from './NetworkBadge';

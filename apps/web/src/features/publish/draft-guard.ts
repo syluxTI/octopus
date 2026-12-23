@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 /**
- * O rascunho de Publicar vive só na memória da página (draft-store.ts): trocar de aba dentro do POLVO não perde
+ * O rascunho de Publicar vive só na memória da página (draft-store.ts): trocar de aba dentro do Octopus não perde
  * nada, mas recarregar, fechar ou sair para outro site perde os vídeos enviados e o texto. Enquanto houver trabalho
  * no rascunho, o navegador pede confirmação antes de sair.
  *

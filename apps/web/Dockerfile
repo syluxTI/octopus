@@ -1,8 +1,8 @@
 #
-# Imagem do front do POLVO: build do Vite servido pelo Caddy, que também encaminha /api/* para a API.
+# Imagem do front do Octopus: build do Vite servido pelo Caddy, que também encaminha /api/* para a API.
 # O CONTEXTO do build é a RAIZ do monorepo:
 #
-#   docker build -f apps/web/Dockerfile -t polvo-web:local .
+#   docker build -f apps/web/Dockerfile -t octopus-web:local .
 #
 # Sem recursos exclusivos do BuildKit (funciona no construtor clássico e no do Railway). Nenhum segredo e nenhuma
 # variável de build: o front fala com a API pela mesma origem (/api), então a mesma imagem serve a qualquer ambiente.
@@ -24,11 +24,11 @@ COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/web/package.json apps/web/
 COPY apps/api/package.json apps/api/
-RUN npm ci --ignore-scripts --workspace @polvo/shared --workspace @polvo/web --include-workspace-root
+RUN npm ci --ignore-scripts --workspace @octopus/shared --workspace @octopus/web --include-workspace-root
 COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/web apps/web
-RUN npm run build -w @polvo/shared && npm run build -w @polvo/web \
+RUN npm run build -w @octopus/shared && npm run build -w @octopus/web \
  && test -f apps/web/dist/index.html
 
 # ---------- runtime: Caddy servindo o dist + proxy de /api ----------

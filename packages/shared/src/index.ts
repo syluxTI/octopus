@@ -1,5 +1,5 @@
 /**
- * @polvo/shared — contrato único entre API, worker e web.
+ * @octopus/shared — contrato único entre API, worker e web.
  * Schemas Zod (validação nos dois lados), tipos inferidos, enums, rótulos pt-BR e utilidades puras.
  * Nada aqui depende de Node ou de navegador. Visão geral: docs/PLANEJAMENTO.md.
  *

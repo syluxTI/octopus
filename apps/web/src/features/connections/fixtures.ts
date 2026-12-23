@@ -9,7 +9,7 @@ import {
   type FacebookPagesResponse,
   type Network,
   type Profile,
-} from '@polvo/shared';
+} from '@octopus/shared';
 
 /** Dados de exemplo dos testes da aba Conexões, sempre no formato do contrato (contracts/connections.ts). */
 

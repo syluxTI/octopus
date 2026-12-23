@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DEV_APP_SECRET, DEV_TOKEN_ENCRYPTION_KEYS, EnvValidationError, loadEnv } from './env.js';
 
-const DATABASE_URL = 'postgresql://polvo:polvo@127.0.0.1:1/x';
+const DATABASE_URL = 'postgresql://octopus:octopus@127.0.0.1:1/x';
 const STRONG_KEY = `k1:${Buffer.alloc(32, 7).toString('base64')}`;
 /** Um ambiente de produção válido; cada teste estraga uma coisa. */
 const PRODUCTION = {
   DATABASE_URL,
   NODE_ENV: 'production',
   APP_ENV: 'production',
-  APP_URL: 'https://polvo.example.com',
+  APP_URL: 'https://octopus.example.com',
   TRUST_PROXY: '1',
   COOKIE_SECURE: 'true',
   APP_SECRET: 'um-segredo-de-teste-bem-comprido-com-mais-de-32',
@@ -83,6 +83,6 @@ describe('variáveis de ambiente: travas de produção', () => {
   it('em produção recusa simulação das redes, cookie sem Secure e endereço sem https', () => {
     expect(issuesOf({ ...PRODUCTION, PROVIDERS_SIMULATION: 'true' }).join('\n')).toMatch(/PROVIDERS_SIMULATION/);
     expect(issuesOf({ ...PRODUCTION, COOKIE_SECURE: 'false' }).join('\n')).toMatch(/COOKIE_SECURE/);
-    expect(issuesOf({ ...PRODUCTION, APP_URL: 'http://polvo.example.com' }).join('\n')).toMatch(/APP_URL/);
+    expect(issuesOf({ ...PRODUCTION, APP_URL: 'http://octopus.example.com' }).join('\n')).toMatch(/APP_URL/);
   });
 });

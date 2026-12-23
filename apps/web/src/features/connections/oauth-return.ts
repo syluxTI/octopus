@@ -1,4 +1,4 @@
-import { errorCodeSchema, NETWORK_LABELS, networkParamSchema, type ErrorCode, type Network } from '@polvo/shared';
+import { errorCodeSchema, NETWORK_LABELS, networkParamSchema, type ErrorCode, type Network } from '@octopus/shared';
 
 /**
  * Retorno do login oficial (contracts/connections.ts): a API redireciona o navegador para
@@ -72,7 +72,7 @@ export function oauthErrorNotice(code: ErrorCode | null, network: Network | null
       case 'PROVIDER_NOT_CONFIGURED':
         // O ADMIN resolve sozinho: a tela acrescenta o link para Configurações → Integrações.
         return `${label ? `O ${label} não está configurado` : 'Esta rede não está configurada'} neste servidor. ${
-          isAdmin ? 'Cadastre o aplicativo em Configurações → Integrações.' : 'Fale com o administrador do POLVO.'
+          isAdmin ? 'Cadastre o aplicativo em Configurações → Integrações.' : 'Fale com o administrador do Octopus.'
         }`;
       case 'PROVIDER_ERROR':
         return `${label ? `O ${label}` : 'A rede'} respondeu com erro e a conexão não foi concluída. Tente de novo em alguns minutos.`;
@@ -81,7 +81,7 @@ export function oauthErrorNotice(code: ErrorCode | null, network: Network | null
       case 'CONNECTION_EXPIRED':
         return `${label ? `O ${label}` : 'A rede'} recusou a autorização que acabou de ser concedida. Basta tentar de novo.`;
       default:
-        return 'A conexão não foi concluída. Tente de novo; se o problema continuar, fale com o administrador do POLVO.';
+        return 'A conexão não foi concluída. Tente de novo; se o problema continuar, fale com o administrador do Octopus.';
     }
   })();
   return { title, message };

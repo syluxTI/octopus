@@ -11,7 +11,7 @@ import {
   type MediaAsset,
   type MediaListResponse,
   type PublicationDetail,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, isApiError } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';

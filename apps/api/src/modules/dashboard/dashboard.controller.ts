@@ -5,7 +5,7 @@ import {
   type DashboardTimeseries,
   type DashboardTopVideos,
   ROLE_GROUPS,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { ZodResponse } from 'nestjs-zod';
 import type { AuthWorkspace } from '../../common/auth/auth.types.js';
 import { ActiveWorkspace, Roles } from '../../common/decorators/index.js';
@@ -19,7 +19,7 @@ import {
 } from './dto.js';
 
 /**
- * Dashboard — resultados das publicações feitas pelo POLVO (RF-01 a RF-06), os dois perfis de acesso, sempre na
+ * Dashboard — resultados das publicações feitas pelo Octopus (RF-01 a RF-06), os dois perfis de acesso, sempre na
  * área de trabalho ativa. Contrato: packages/shared/src/contracts/dashboard.ts.
  */
 @ApiTags('dashboard')

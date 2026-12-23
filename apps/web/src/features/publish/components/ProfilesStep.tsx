@@ -1,4 +1,4 @@
-import { DESTINATION_FORMAT_LABELS, DESTINATION_LABELS, DESTINATIONS, NETWORK_LABELS, type Destination } from '@polvo/shared';
+import { DESTINATION_FORMAT_LABELS, DESTINATION_LABELS, DESTINATIONS, NETWORK_LABELS, type Destination } from '@octopus/shared';
 import { Link2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { PATHS } from '@/app/paths';

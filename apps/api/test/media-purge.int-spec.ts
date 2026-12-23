@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- o corpo das respostas do supertest é `any` */
-import { appConfigResponseSchema } from '@polvo/shared';
+import { appConfigResponseSchema } from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { MediaAsset, PublicationStatus, TargetStatus } from '../src/generated/prisma/client.js';
 import { StorageService } from '../src/infra/storage/storage.service.js';

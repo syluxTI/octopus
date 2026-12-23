@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Destination, Network } from '@polvo/shared';
+import type { Destination, Network } from '@octopus/shared';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { DraftPostCandidate } from '../../providers/publish/draft-tracking.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -104,7 +104,7 @@ export class DraftPromotionService {
   }
 
   /**
-   * O TikTok informou FAILED depois de o rascunho ser entregue. DECISÃO: a entrega continua DRAFT_SENT — o POLVO
+   * O TikTok informou FAILED depois de o rascunho ser entregue. DECISÃO: a entrega continua DRAFT_SENT — o Octopus
    * entregou, e o que falhou foi a conclusão no aplicativo — com o motivo gravado (sem `errorKind`, que marcaria
    * erro de envio) e o acompanhamento encerrado.
    */

@@ -31,7 +31,7 @@ describe('origens aceitas na checagem de Origin (CSRF)', () => {
         DATABASE_URL,
         APP_ENV: 'production',
         NODE_ENV: 'production',
-        APP_URL: 'https://polvo.example.com',
+        APP_URL: 'https://octopus.example.com',
         TRUST_PROXY: '1',
         COOKIE_SECURE: 'true',
         APP_SECRET: 'um-segredo-de-teste-bem-comprido-com-mais-de-32',
@@ -43,7 +43,7 @@ describe('origens aceitas na checagem de Origin (CSRF)', () => {
         S3_SECRET_ACCESS_KEY: 's',
       }),
     );
-    expect([...buildAllowedOrigins(config)]).toEqual(['https://polvo.example.com']);
-    expect(config.sessionCookieName).toBe('__Host-polvo_session');
+    expect([...buildAllowedOrigins(config)]).toEqual(['https://octopus.example.com']);
+    expect(config.sessionCookieName).toBe('__Host-octopus_session');
   });
 });

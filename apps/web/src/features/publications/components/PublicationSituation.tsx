@@ -1,4 +1,4 @@
-import { appDay, type Publication } from '@polvo/shared';
+import { appDay, type Publication } from '@octopus/shared';
 import { cn, PublicationStatusPill } from '@/design-system';
 import { publicationWhenText } from '../tracking';
 

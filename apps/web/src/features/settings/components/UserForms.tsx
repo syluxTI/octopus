@@ -14,7 +14,7 @@ import {
   type UpdateUserRequest,
   type User,
   type Workspace,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { useId, useState } from 'react';
 import { Controller, useForm, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form';
 import { z } from 'zod';

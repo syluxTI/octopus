@@ -1,7 +1,7 @@
-import { APP_TIMEZONE, appDay } from '@polvo/shared';
+import { APP_TIMEZONE, appDay } from '@octopus/shared';
 
 /**
- * Formatação do POLVO: números em pt-BR separados em parte inteira (grande) e fração/unidade (pequena, cor
+ * Formatação do Octopus: números em pt-BR separados em parte inteira (grande) e fração/unidade (pequena, cor
  * secundária — guia §3) e datas sempre no horário de Brasília (RNF-05).
  */
 

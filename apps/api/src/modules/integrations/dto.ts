@@ -6,7 +6,7 @@ import {
   networkParamSchema,
   saveAiIntegrationRequestSchema,
   saveNetworkIntegrationRequestSchema,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 

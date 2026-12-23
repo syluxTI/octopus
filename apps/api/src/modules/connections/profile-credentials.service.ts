@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { NETWORK_LABELS } from '@polvo/shared';
+import { NETWORK_LABELS } from '@octopus/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { TokenCipher, TokenCipherError } from '../../infra/crypto/token-cipher.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';

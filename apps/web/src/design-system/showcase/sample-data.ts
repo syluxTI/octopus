@@ -1,9 +1,9 @@
-import type { User } from '@polvo/shared';
+import type { User } from '@octopus/shared';
 import type { HistoryBarsPoint } from '../charts/HistoryBars';
 import { formatShortDate } from '../utils/format';
 
 /**
- * Dados de EXEMPLO da vitrine do design system (plausíveis para o POLVO). Não são dados reais nem aparecem
+ * Dados de EXEMPLO da vitrine do design system (plausíveis para o Octopus). Não são dados reais nem aparecem
  * em nenhuma tela do sistema: só existem para mostrar os componentes preenchidos.
  */
 

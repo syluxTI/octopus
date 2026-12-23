@@ -1,4 +1,4 @@
-# Caddyfile do contêiner "web" do POLVO: serve o front (build do Vite em /srv) e encaminha /api/* para a API pela
+# Caddyfile do contêiner "web" do Octopus: serve o front (build do Vite em /srv) e encaminha /api/* para a API pela
 # rede interna. O navegador só fala com esta origem: o cookie de sessão vale sem CORS.
 #
 # Variáveis de ambiente (substituídas ANTES da leitura do arquivo; todas têm padrão):

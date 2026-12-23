@@ -67,7 +67,7 @@ describe('Dashboard — números principais e comparação (RF-01, RF-03)', () =
   it('diz com que período compara, quando foi a última coleta e que o mês ainda está em andamento', async () => {
     await openLoadedDashboard();
     // O mês está no dia 2: os números (e a comparação) vão só até hoje.
-    expect(screen.getByText(/Resultados das publicações feitas pelo POLVO de 1 a 2 de dez\. de 2026\./)).toBeInTheDocument();
+    expect(screen.getByText(/Resultados das publicações feitas pelo Octopus de 1 a 2 de dez\. de 2026\./)).toBeInTheDocument();
     expect(document.querySelector('[data-part="comparison-period"]')).toHaveTextContent(
       'Comparação com 29 a 30 de nov. de 2026 · período em andamento, contado até hoje',
     );

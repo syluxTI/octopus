@@ -8,7 +8,7 @@ import {
   ROLE_LABELS,
   updateMyAccountRequestSchema,
   type UpdateMyAccountRequest,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { useId, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -134,7 +134,7 @@ export function AccountCard() {
         </Field>
         <Field
           label="E-mail"
-          hint="É com ele que você entra no POLVO."
+          hint="É com ele que você entra no Octopus."
           error={errors.email?.message}
           required
         >

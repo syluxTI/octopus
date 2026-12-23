@@ -27,7 +27,7 @@ import {
   type User,
   type UserStatus,
   type Workspace,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError, apiFetch, apiUpload, GENERIC_ERROR_MESSAGE, isApiError } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';

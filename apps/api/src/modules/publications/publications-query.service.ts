@@ -6,7 +6,7 @@ import {
   type PublicationDetail,
   type PublicationListQuery,
   type PublicationListResponse,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { AppException } from '../../common/app-exception.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';

@@ -1,4 +1,4 @@
-import type { Network } from '@polvo/shared';
+import type { Network } from '@octopus/shared';
 
 /**
  * Onde o Admin encontra as chaves de cada aplicativo, em linguagem simples. Os endereços são só os guias oficiais

@@ -12,7 +12,7 @@ import {
   type CommentSyncResponse,
   type ReplyCommentRequest,
   type UpdateCommentSettingsRequest,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { apiFetch, type QueryParams } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';

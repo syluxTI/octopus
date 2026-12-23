@@ -14,7 +14,7 @@ import {
   type MediaAsset,
   type PublicationDetail,
   type Role,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, vi } from 'vitest';

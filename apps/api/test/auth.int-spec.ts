@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access -- o corpo das respostas do supertest é `any` */
-import { CSRF_HEADER, sessionResponseSchema } from '@polvo/shared';
+import { CSRF_HEADER, sessionResponseSchema } from '@octopus/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sha256Hex } from '../src/common/crypto/tokens.js';
@@ -19,7 +19,7 @@ const MAX_FAILURES = 3;
 
 function sessionCookie(response: { headers: Record<string, unknown> }): string {
   const cookies = response.headers['set-cookie'] as string[] | undefined;
-  const cookie = cookies?.find((entry) => entry.startsWith('polvo_session='));
+  const cookie = cookies?.find((entry) => entry.startsWith('octopus_session='));
   if (!cookie) throw new Error('resposta sem cookie de sessão');
   return cookie;
 }
@@ -151,7 +151,7 @@ describe('acesso: login, sessão e logout', () => {
       expect(second.body.csrfToken).not.toBe(first.body.csrfToken);
       await request(ctx.server)
         .get(`${API}/auth/session`)
-        .set('Cookie', `polvo_session=${firstCookie}`)
+        .set('Cookie', `octopus_session=${firstCookie}`)
         .expect(401);
       await agent.get(`${API}/auth/session`).expect(200);
     });
@@ -244,9 +244,9 @@ describe('acesso: login, sessão e logout', () => {
     it('cookie inventado é recusado e apagado', async () => {
       const response = await request(ctx.server)
         .get(`${API}/auth/session`)
-        .set('Cookie', 'polvo_session=token-que-nao-existe')
+        .set('Cookie', 'octopus_session=token-que-nao-existe')
         .expect(401);
-      expect(sessionCookie(response)).toMatch(/polvo_session=;/);
+      expect(sessionCookie(response)).toMatch(/octopus_session=;/);
     });
 
     it('logout encerra a sessão no servidor, apaga o cookie e registra na auditoria', async () => {
@@ -258,7 +258,7 @@ describe('acesso: login, sessão e logout', () => {
       await client.get('/auth/session').expect(200);
 
       const response = await client.post('/auth/logout').expect(204);
-      expect(sessionCookie(response)).toMatch(/polvo_session=;/);
+      expect(sessionCookie(response)).toMatch(/octopus_session=;/);
       const session = await ctx.prisma.session.findFirstOrThrow({ where: { userId: user.id } });
       expect(session.revokedAt).not.toBeNull();
       expect(await ctx.prisma.auditLog.count({ where: { action: 'auth.logout', userId: user.id } })).toBe(1);

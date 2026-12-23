@@ -1,4 +1,4 @@
-import { daysBetween, type DashboardTimeseries, type TimeseriesDay } from '@polvo/shared';
+import { daysBetween, type DashboardTimeseries, type TimeseriesDay } from '@octopus/shared';
 import { pluralize, type TimelineChartPoint } from '@/design-system';
 import { formatAxisDay, formatDay } from './dates';
 import { countDays, type ChartMetric } from './filters';

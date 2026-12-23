@@ -52,7 +52,7 @@ Object.assign(Element.prototype, {
 // Pré-visualização de imagem (ImageUpload): jsdom não cria URLs de objeto.
 let objectUrlCount = 0;
 Object.assign(URL, {
-  createObjectURL: () => `blob:polvo-teste/${++objectUrlCount}`,
+  createObjectURL: () => `blob:octopus-teste/${++objectUrlCount}`,
   revokeObjectURL: () => undefined,
 });
 

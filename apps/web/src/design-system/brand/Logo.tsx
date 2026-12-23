@@ -2,7 +2,7 @@ import type { SVGProps } from 'react';
 import { cn } from '../utils/cn';
 
 /**
- * Símbolo do POLVO: uma cabeça e cinco tentáculos — um corpo, cinco saídas (Instagram, TikTok, Facebook,
+ * Símbolo do Octopus: uma cabeça e cinco tentáculos — um corpo, cinco saídas (Instagram, TikTok, Facebook,
  * YouTube e Shorts). Desenho original; usa a cor do texto (currentColor) e o fundo para o olho.
  */
 export function LogoMark({ className, ...rest }: SVGProps<SVGSVGElement>) {
@@ -38,14 +38,14 @@ export interface LogoProps {
 const MARK_SIZE = { sm: 'size-6', md: 'size-7', lg: 'size-10' } as const;
 const WORD_SIZE = { sm: 'card-label', md: 'section-title', lg: 'page-title' } as const;
 
-/** Logotipo do POLVO (símbolo + nome). Sempre anunciado como "POLVO". */
+/** Logotipo do Octopus (símbolo + nome). Sempre anunciado como "Octopus". */
 export function Logo({ variant = 'full', size = 'md', className }: LogoProps) {
   return (
-    <span role="img" aria-label="POLVO" className={cn('inline-flex items-center gap-2 text-fg', className)}>
+    <span role="img" aria-label="Octopus" className={cn('inline-flex items-center gap-2 text-fg', className)}>
       <LogoMark className={MARK_SIZE[size]} />
       {variant === 'full' ? (
         <span aria-hidden="true" className={cn(WORD_SIZE[size], 'font-bold tracking-[0.02em]')}>
-          POLVO
+          Octopus
         </span>
       ) : null}
     </span>

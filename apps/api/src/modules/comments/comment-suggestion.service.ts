@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Network } from '@polvo/shared';
+import type { Network } from '@octopus/shared';
 import { AppConfig } from '../../config/app-config.js';
 import { IntegrationSettings } from '../integrations/integration-settings.js';
 import { type AiFailure, classifyAiError } from '../texts/adapt-reply.js';
@@ -22,7 +22,7 @@ export interface Suggestion {
 }
 
 /**
- * SUGESTÃO DE RESPOSTA PELA IA — reaproveita o cliente e a configuração de IA do POLVO (`AiClient` de
+ * SUGESTÃO DE RESPOSTA PELA IA — reaproveita o cliente e a configuração de IA do Octopus (`AiClient` de
  * modules/texts; chave e modelo de `IntegrationSettings`, em que o painel tem precedência sobre o ambiente).
  * Usada pela coleta (sugestão automática) e por `POST /comments/:id/suggest`.
  *

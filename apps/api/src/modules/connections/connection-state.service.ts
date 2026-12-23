@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ConnectionStatus, Network } from '@polvo/shared';
+import type { ConnectionStatus, Network } from '@octopus/shared';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RealtimeBus } from '../../infra/realtime/realtime-bus.js';
 import { AuditService } from '../audit/audit.service.js';

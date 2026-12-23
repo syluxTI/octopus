@@ -3,7 +3,7 @@ import { type FakeReplySource, fakeFetch, providerRejection } from '../testing/f
 import { TIKTOK_OAUTH_SCOPES, TikTokOAuthProvider } from './tiktok.oauth.js';
 
 const NOW = new Date('2026-12-02T12:00:00.000Z');
-const REDIRECT = 'https://polvo.teste/api/v1/oauth/tiktok/callback';
+const REDIRECT = 'https://octopus.teste/api/v1/oauth/tiktok/callback';
 const CLIENT_SECRET = 'segredo-do-app-tiktok';
 const TOKEN_URL = 'https://open.tiktokapis.com/v2/oauth/token/';
 

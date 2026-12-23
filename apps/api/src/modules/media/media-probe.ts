@@ -1,4 +1,4 @@
-import { MEDIA_MIME_TYPES, VERTICAL_RATIO } from '@polvo/shared';
+import { MEDIA_MIME_TYPES, VERTICAL_RATIO } from '@octopus/shared';
 
 /**
  * Leitura das propriedades do vídeo a partir da saída do ffprobe e a regra RN-01 (vertical 9:16).

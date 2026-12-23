@@ -1,4 +1,4 @@
-import type { Publication, PublicationDetail } from '@polvo/shared';
+import type { Publication, PublicationDetail } from '@octopus/shared';
 import { formatNumber, pluralize } from '@/design-system';
 import { isApiError } from '@/lib/api';
 

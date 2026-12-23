@@ -22,7 +22,7 @@ let counter = 0;
  */
 export async function createTestDatabase(): Promise<TestDatabase> {
   const { adminUrl, template, runId } = inject('testDb');
-  const name = `polvo_test_${runId}_${process.pid.toString(36)}_${(counter += 1)}`;
+  const name = `octopus_test_${runId}_${process.pid.toString(36)}_${(counter += 1)}`;
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
   try {

@@ -7,7 +7,7 @@ import {
   type Period,
   type RealtimeEvent,
   type TopVideo,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';

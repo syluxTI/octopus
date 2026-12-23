@@ -1,5 +1,5 @@
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { DESTINATION_LABELS, DESTINATION_RULES, type Destination } from '@polvo/shared';
+import { DESTINATION_LABELS, DESTINATION_RULES, type Destination } from '@octopus/shared';
 import { z } from 'zod';
 import type { AiMessageParams } from './ai-client.js';
 import type { DraftText } from './fit-text.js';
@@ -7,7 +7,7 @@ import type { DraftText } from './fit-text.js';
 /**
  * PEDIDO AO MODELO (RF-09) — tudo o que vai para o Claude é montado aqui, em funções puras.
  *
- * - `system`: instruções do POLVO. O primeiro bloco é fixo; o segundo traz o guia e os limites dos destinos
+ * - `system`: instruções do Octopus. O primeiro bloco é fixo; o segundo traz o guia e os limites dos destinos
  *   pedidos, lidos de DESTINATION_RULES (nenhum número é escrito à mão); a revisão acrescenta um terceiro.
  * - mensagem do usuário: só o material de quem publica (texto-base, orientação de tom e, na revisão, a versão
  *   anterior), delimitado por marcações. O `system` avisa que nada ali muda as regras nem o formato.
@@ -37,7 +37,7 @@ export interface CorrectionItem {
   issues: string[];
 }
 
-export const SYSTEM_PROMPT = `Você escreve os textos de publicação do POLVO, uma plataforma em que uma pessoa ou marca publica o mesmo vídeo vertical em várias redes sociais de uma só vez. Quem publica escreve um único texto-base; o seu trabalho é entregar, para cada destino pedido, a versão desse texto pronta para ir ao ar naquela rede.
+export const SYSTEM_PROMPT = `Você escreve os textos de publicação do Octopus, uma plataforma em que uma pessoa ou marca publica o mesmo vídeo vertical em várias redes sociais de uma só vez. Quem publica escreve um único texto-base; o seu trabalho é entregar, para cada destino pedido, a versão desse texto pronta para ir ao ar naquela rede.
 
 O que você escrever entra direto no campo de texto de cada rede, como uma prévia que a pessoa ainda pode editar, e depois é publicado em nome dela. Por isso cada campo da resposta leva apenas o texto final: sem apresentação, sem explicação, sem alternativas, sem aspas em volta e sem comentário sobre o que você fez.
 

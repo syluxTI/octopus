@@ -1,4 +1,4 @@
-import { type ErrorKind, NETWORK_LABELS, type Network } from '@polvo/shared';
+import { type ErrorKind, NETWORK_LABELS, type Network } from '@octopus/shared';
 import { ProviderError } from '../provider.types.js';
 
 /**
@@ -58,14 +58,14 @@ export function buildProviderError(
   });
 }
 
-/** Resposta em formato que o POLVO não reconhece (corpo vazio, não-JSON ou sem um campo obrigatório). */
+/** Resposta em formato que o Octopus não reconhece (corpo vazio, não-JSON ou sem um campo obrigatório). */
 export function unexpectedResponseError(network: Network, httpStatus = 200): ProviderError {
   return buildProviderError(
     httpStatus >= 500
       ? { kind: 'TRANSIENT' }
       : {
           kind: 'UNKNOWN',
-          message: (label) => `O ${label} devolveu uma resposta que o POLVO não reconheceu. Tente de novo.`,
+          message: (label) => `O ${label} devolveu uma resposta que o Octopus não reconheceu. Tente de novo.`,
         },
     { network, httpStatus, code: 'unexpected_response', networkMessage: null, traceId: null },
   );

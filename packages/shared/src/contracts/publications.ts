@@ -422,7 +422,7 @@ export const publicationTargetSchema = z.object({
   errorKind: errorKindSchema.nullable(),
   /**
    * Código curto do erro, para a tela distinguir casos do mesmo tipo (ex.: PROFILE_DISABLED dentro de PERMISSION).
-   * Pode ser um código do POLVO ou o que a rede devolveu; não é texto para o usuário. A API sempre preenche.
+   * Pode ser um código do Octopus ou o que a rede devolveu; não é texto para o usuário. A API sempre preenche.
    */
   errorCode: z.string().nullable().optional(),
   /** Motivo legível (RF-14). */

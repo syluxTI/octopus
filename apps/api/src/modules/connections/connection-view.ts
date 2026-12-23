@@ -5,7 +5,7 @@ import {
   NETWORKS,
   type Profile as ProfileDto,
   PROFILE_KIND_DESTINATIONS,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ACCOUNT_ACCESS_EXPIRED_KEY, readMeta } from './connection-utils.js';
 

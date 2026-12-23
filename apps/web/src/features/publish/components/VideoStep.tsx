@@ -1,4 +1,4 @@
-import { MAX_ITEMS_PER_REQUEST, MEDIA_EXTENSIONS, MEDIA_MIME_TYPES, type MediaAsset } from '@polvo/shared';
+import { MAX_ITEMS_PER_REQUEST, MEDIA_EXTENSIONS, MEDIA_MIME_TYPES, type MediaAsset } from '@octopus/shared';
 import { CircleAlert, Clock, FolderOpen, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {

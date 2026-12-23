@@ -4,7 +4,7 @@ import {
   type Network,
   type PublicationDetail,
   type PublicationTarget,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { pluralize } from '@/design-system';
 import { errorMessage, isApiError } from '@/lib/api';
 

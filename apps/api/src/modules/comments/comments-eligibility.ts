@@ -1,4 +1,4 @@
-import { COMMENT_NETWORKS } from '@polvo/shared';
+import { COMMENT_NETWORKS } from '@octopus/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { commentScopeAccountFilters } from '../../providers/comments/comment-scopes.js';
 

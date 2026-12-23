@@ -7,7 +7,7 @@ import {
   MEDIA_EXTENSIONS,
   type UploadPartResponse,
   type UploadSession,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { Request } from 'express';
 import { AppException } from '../../common/app-exception.js';
 import type { AuthContext } from '../../common/auth/auth.types.js';
@@ -117,7 +117,7 @@ export class MediaUploadService {
       const uploadState: UploadState = { uploadId, partSize, partCount, expiresAt: expiresAt.toISOString() };
       const asset = await this.prisma.$transaction(async (tx) => {
         // Uma abertura por vez em cada área: duas requisições simultâneas não passam juntas pela última vaga.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`polvo:media-open-uploads:${workspaceId}`}, 0))`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`octopus:media-open-uploads:${workspaceId}`}, 0))`;
         await this.assertOpenUploadSlot(tx, workspaceId);
         return tx.mediaAsset.create({
           data: {

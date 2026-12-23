@@ -17,7 +17,7 @@ import {
   type TargetCounts,
   type TargetStatus,
   type TargetStatusGroup,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { formatDateTime, formatTime, pluralize, TARGET_STATUS_TONE, type StatusTone } from '@/design-system';
 
 /**

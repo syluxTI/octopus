@@ -15,7 +15,7 @@ import {
   DESTINATIONS,
   monthRange,
   type TargetStatus,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Profile, Publication, PublicationTarget } from '../src/generated/prisma/client.js';
 import { MetricsCollectorService } from '../src/modules/metrics/metrics-collector.service.js';

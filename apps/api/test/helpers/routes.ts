@@ -6,7 +6,7 @@
 import { RequestMethod, type Type } from '@nestjs/common';
 import { HTTP_CODE_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { ModulesContainer, Reflector } from '@nestjs/core';
-import type { Role } from '@polvo/shared';
+import type { Role } from '@octopus/shared';
 import { GLOBAL_PREFIX } from '../../src/app.setup.js';
 import {
   ALLOW_PASSWORD_CHANGE_KEY,

@@ -4,7 +4,7 @@ import {
   type Block,
   type Connection,
   type Network,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { Clock, Ellipsis, LogIn, RefreshCw, Unplug } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';
@@ -46,7 +46,7 @@ const NOT_CONFIGURED = 'Não configurada neste servidor';
  */
 function NotConfiguredHelp({ label, linkClassName }: { label: string; linkClassName: string }) {
   const { isAdmin } = useSession();
-  if (!isAdmin) return <>Peça ao administrador do POLVO para cadastrar o aplicativo do {label}.</>;
+  if (!isAdmin) return <>Peça ao administrador do Octopus para cadastrar o aplicativo do {label}.</>;
   return (
     <>
       Cadastre o aplicativo do {label} em{' '}

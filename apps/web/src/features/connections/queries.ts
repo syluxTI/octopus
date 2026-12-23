@@ -15,7 +15,7 @@ import {
   type Profile,
   type SelectFacebookPagesRequest,
   type UpdateBlockRequest,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';

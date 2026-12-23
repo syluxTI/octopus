@@ -2,7 +2,7 @@ import {
   profileListResponseSchema,
   publicationListResponseSchema,
   type PublicationListResponse,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiFetch, type QueryParams } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';

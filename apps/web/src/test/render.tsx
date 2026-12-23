@@ -1,4 +1,4 @@
-import type { Role, SessionResponse } from '@polvo/shared';
+import type { Role, SessionResponse } from '@octopus/shared';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';

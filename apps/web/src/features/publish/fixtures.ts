@@ -4,7 +4,7 @@ import {
   type MediaAsset,
   type PublicationDetail,
   type UploadSession,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import {
   BLOCK_CENTRO,
   blockFixture,

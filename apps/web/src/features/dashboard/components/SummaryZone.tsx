@@ -7,7 +7,7 @@ import {
   type DashboardSummary,
   type Destination,
   type DestinationBreakdown,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { Camera, Clapperboard, Heart, MonitorPlay, Music2, ThumbsUp, UserPlus, Zap } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import {

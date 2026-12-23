@@ -1,4 +1,4 @@
-import type { RealtimeEvent } from '@polvo/shared';
+import type { RealtimeEvent } from '@octopus/shared';
 import { act } from '@testing-library/react';
 import { vi } from 'vitest';
 import { FakeEventSource } from './fake-event-source';

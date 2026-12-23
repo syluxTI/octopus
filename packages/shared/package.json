@@ -1,5 +1,5 @@
 {
-  "name": "@polvo/shared",
+  "name": "@octopus/shared",
   "version": "0.1.0",
   "private": true,
   "description": "Contrato compartilhado entre API, worker e web: schemas Zod, tipos, enums e regras das plataformas",

@@ -1,4 +1,4 @@
-import { NETWORK_LABELS, type Network } from '@polvo/shared';
+import { NETWORK_LABELS, type Network } from '@octopus/shared';
 import { Prisma } from '../../generated/prisma/client.js';
 import { ProviderError } from '../../providers/provider.types.js';
 

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DESTINATION_RULES, type Destination, validateDestinationText } from '@polvo/shared';
+import { DESTINATION_RULES, type Destination, validateDestinationText } from '@octopus/shared';
 import { AppException } from '../../common/app-exception.js';
 import { AppConfig } from '../../config/app-config.js';
 import { IntegrationSettings } from '../integrations/integration-settings.js';

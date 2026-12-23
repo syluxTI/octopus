@@ -1,4 +1,4 @@
-import { appDay, type PublicationDetail } from '@polvo/shared';
+import { appDay, type PublicationDetail } from '@octopus/shared';
 import { useId, useState, type FormEvent } from 'react';
 import {
   Button,

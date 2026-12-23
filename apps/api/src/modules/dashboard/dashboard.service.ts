@@ -22,7 +22,7 @@ import {
   TARGET_STATUS_GROUP,
   type TargetStatus,
   type TopVideosQuery,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import type { z } from 'zod';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';

@@ -10,7 +10,7 @@ import {
   type UpdatePublicationRequest,
   updatePublicationRequestSchema,
   validateDestinationText,
-} from '@polvo/shared';
+} from '@octopus/shared';
 import { ZodValidationException } from 'nestjs-zod';
 import type { ZodError } from 'zod';
 import { AppException } from '../../common/app-exception.js';

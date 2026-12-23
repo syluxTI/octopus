@@ -1,4 +1,4 @@
-// .railway/railway.ts — infraestrutura do POLVO no Railway, como código.
+// .railway/railway.ts — infraestrutura do Octopus no Railway, como código.
 //
 // FORMATO: "Infrastructure as Code" do Railway (docs.railway.com/infrastructure-as-code). O antigo
 // railway.json/railway.toml está depreciado: serviços novos não podem usá-lo e a leitura termina em 01/01/2027.
@@ -49,6 +49,7 @@ export default defineRailway((ctx) => {
     volumeMounts: { '/var/lib/rabbitmq': filaDados }, // [DOC]
     deploy: { restartPolicyType: 'ALWAYS' },
     env: {
+      // Nome antigo do sistema, mantido: o usuário só é criado na primeira subida, com o volume vazio.
       RABBITMQ_DEFAULT_USER: 'polvo',
       RABBITMQ_DEFAULT_PASS: preserve(), // segredo: defina no painel antes da primeira publicação (só letras e números)
       // ATENÇÃO: o RabbitMQ só cria o usuário na PRIMEIRA subida com o volume vazio. Se subir antes de a senha
@@ -120,9 +121,9 @@ export default defineRailway((ctx) => {
     build: { builder: 'DOCKERFILE', dockerfilePath: 'apps/api/Dockerfile', watchPatterns: MUDANCAS_API }, // [DOC]
     // [DOC] Pré-publicação: roda entre o build e a troca de versão, em contêiner separado, na rede privada e com
     // as variáveis do serviço. Se falhar, a publicação não prossegue e a versão anterior continua no ar.
-    // `polvo prepare` = prisma migrate deploy + bootstrap (idempotente). Só a API roda; o worker não.
-    preDeploy: 'polvo prepare',
-    // SEM comando de início: vale o da imagem (tini + polvo start). [DOC] Definir um comando de início aqui
+    // `octopus prepare` = prisma migrate deploy + bootstrap (idempotente). Só a API roda; o worker não.
+    preDeploy: 'octopus prepare',
+    // SEM comando de início: vale o da imagem (tini + octopus start). [DOC] Definir um comando de início aqui
     // substituiria o ENTRYPOINT da imagem.
     healthcheck: '/api/v1/health/ready', // [DOC] 200 só com banco, Redis e RabbitMQ respondendo
     healthcheckTimeout: 180,
@@ -194,9 +195,9 @@ export default defineRailway((ctx) => {
     },
     // Domínio próprio (opcional aqui; também pode ser criado no painel). O domínio gerado *.up.railway.app não
     // entra neste arquivo: é criado no painel, apontando para a porta 8080.
-    // domains: [{ domain: 'polvo.seudominio.com.br', port: 8080 }],
+    // domains: [{ domain: 'octopus.seudominio.com.br', port: 8080 }],
   });
 
   // O nome é só um rótulo: quem escolhe o projeto é o `railway link`.
-  return project('polvo', { resources: [db, cache, fila, filaDados, api, worker, web] });
+  return project('octopus', { resources: [db, cache, fila, filaDados, api, worker, web] });
 });

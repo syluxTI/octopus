@@ -3,7 +3,7 @@ import { type FakeReplySource, fakeFetch, providerRejection } from '../testing/f
 import { INSTAGRAM_OAUTH_SCOPES, InstagramOAuthProvider } from './instagram.oauth.js';
 
 const NOW = new Date('2026-12-02T12:00:00.000Z');
-const REDIRECT = 'https://polvo.teste/api/v1/oauth/instagram/callback';
+const REDIRECT = 'https://octopus.teste/api/v1/oauth/instagram/callback';
 const APP_SECRET = 'segredo-do-app-instagram';
 
 function setup(replies: FakeReplySource = []) {
